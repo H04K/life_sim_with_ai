@@ -1,5 +1,10 @@
-const CACHE = 'pwa-cache-v1';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'life2-cache-v2';
+const ASSETS = [
+  './', './index.html', './game.html',
+  './css/style.css',
+  './js/data.js', './js/engine.js', './js/app.js',
+  './manifest.webmanifest', './icon.svg'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

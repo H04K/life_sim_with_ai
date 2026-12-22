@@ -1,7 +1,7 @@
 {
-  "name": "Jeu Mobile",
-  "short_name": "Jeu",
-  "description": "Un jeu mobile simple en PWA.",
+  "name": "LIFE 2.0 — Simulation de vie",
+  "short_name": "LIFE 2.0",
+  "description": "Simule une vie entière : monte ta boîte, deviens riche, vise les trophées.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
