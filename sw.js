@@ -1,8 +1,8 @@
-const CACHE = 'life2-cache-v3';
+const CACHE = 'life2-cache-v4';
 const ASSETS = [
   './', './index.html', './game.html',
   './css/style.css',
-  './js/data.js', './js/engine.js', './js/app.js',
+  './js/data.js', './js/events.js', './js/engine.js', './js/app.js',
   './manifest.webmanifest', './icon.svg'
 ];
 

@@ -184,3 +184,7 @@ body {
 .hist-head { font-size: .8rem; font-weight: 600; }
 .hist-result { font-size: .78rem; color: var(--muted); margin: 3px 0; }
 .hist-deltas { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* ---------- V3 : actions libres ---------- */
+.actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.act-btn { margin-bottom: 0 !important; font-size: .85rem !important; padding: 10px 12px !important; }
