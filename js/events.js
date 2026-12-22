@@ -7,12 +7,12 @@ const ACTIONS = [
   { id: 'breakup', label: '💔 Quitter mon/ma partenaire', icon: '💔', condition: s => !!s.partner,
     apply: s => {
       const name = s.partner.name;
-      if (s.married) { const c = Math.round(4000 * countryOf(s).costOfLiving); s.player.money -= c; s.married = false; s.flags.divorced = true; s.player.happiness -= 10; s.partner = null; return `💔 Vous vous séparez après ${s.married ? 'votre mariage' : 'votre relation'} (frais de séparation : -${fmtMoney(c)}). ${name} est dévasté(e). Bonheur -10.`; }
+      if (s.married) { const c = Math.round(4000 * countryOf(s).costOfLiving); s.player.money -= c; s.married = false; s.flags.divorced = true; s.player.happiness -= 10; s.partner = null; return `💔 Vous vous séparez (frais : -${fmtMoney(c)}). ${name} est dévasté(e). Bonheur -10.`; }
       s.partner = null; s.player.happiness -= 8; s.flags.brokeUp = true;
       return `💔 Tu quittes ${name}. C'est fini. Bonheur -8, mais tu te sens libre.`;
     } },
   { id: 'quit_job', label: '🚪 Démissionner', icon: '🚪', condition: s => !!s.job,
-    apply: s => { const t = s.job.title; s.job = null; s.player.happiness += 3; s.player.reputation -= 2; return `🚪 Tu démissionnes de ton poste de ${t}. Liberté +3, mais ta réputation recule (-2).`; } },
+    apply: s => { const t = s.job.title; s.job = null; s.player.happiness += 3; s.player.reputation -= 2; return `🚪 Tu démissionnes de ton poste de ${t}. Bonheur +3, Réputation -2.`; } },
   { id: 'move', label: '✈️ Déménager dans un autre pays', icon: '✈️', condition: s => s.player.money > 1200,
     apply: s => {
       const dest = pick(COUNTRIES.filter(c => c.id !== s.player.country));
@@ -23,24 +23,10 @@ const ACTIONS = [
       return `🌍 Nouveau départ : ${dest.flag} ${dest.name} ! (-${fmtMoney(cost)})${s.job ? '' : ' Tu as perdu ton emploi en partant.'} Bonheur +5.`;
     } },
   { id: 'buy_car', label: '🚗 Acheter une voiture', icon: '🚗', condition: s => !s.car && s.player.money > carPrice(s) + 500,
-    apply: s => { const p = carPrice(s); s.player.money -= p; s.car = { value: p, wear: 0 }; s.player.happiness += 6; return `🚗 Voiture achetée pour ${fmtMoney(p)} ! Bonheur +6. (Entretien : ~80 €/mois)`; } },
+    apply: s => { const p = carPrice(s); s.player.money -= p; s.car = { value: p, wear: 0 }; s.player.happiness += 6; return `🚗 Voiture achetée pour ${fmtMoney(p)} ! Bonheur +6. (Entretien ~${fmtMoney(Math.round(80 * countryOf(s).costOfLiving / 4))}/semaine)`; } },
   { id: 'sell_car', label: '🚗 Vendre ma voiture', icon: '🚗', condition: s => !!s.car,
     apply: s => { const v = Math.round(s.car.value * (1 - s.car.wear / 100)); s.player.money += v; s.car = null; return `🚗 Voiture revendue ${fmtMoney(v)}.`; } },
-  { id: 'insure', label: '🛡️ Souscrire une assurance santé', icon: '🛡️', condition: s => !s.insurance && s.player.money > 300,
-    apply: s => { const c = Math.round(60 * countryOf(s).costOfLiving); s.player.money -= c; s.insurance = { monthly: Math.round(40 * countryOf(s).costOfLiving) }; s.player.health += 3; return `🛡️ Assurance souscrite (-${fmtMoney(c)} puis -${fmtMoney(s.insurance.monthly)}/mois). Tes soins coûteront 50% moins cher. Santé +3.`; } },
-  { id: 'pension_deposit', label: '🏦 Verser sur mon épargne retraite', icon: '🏦', condition: s => s.player.money > 500,
-    apply: s => { const amt = Math.min(500, s.player.money); s.player.money -= amt; s.pension = (s.pension || 0) + amt; return `🏦 +${fmtMoney(amt)} sur ton épargne retraite (rendement 2%/an, bloquée jusqu'à ${DEATH_AGE - 20} ans).`; } },
-  { id: 'buy_stock', label: '📈 Acheter des actions', icon: '📈', condition: s => s.player.money > 100,
-    apply: s => {
-      const st = pick(STOCKS);
-      const qty = Math.max(1, Math.floor(Math.min(1000, s.player.money * 0.2) / st.price));
-      const cost = qty * st.price;
-      s.player.money -= cost;
-      s.stocks = s.stocks || [];
-      const ex = s.stocks.find(x => x.id === st.id);
-      if (ex) { ex.avg = (ex.avg * ex.shares + cost) / (ex.shares + qty); ex.shares += qty; } else s.stocks.push({ id: st.id, shares: qty, avg: st.price, price: st.price });
-      return `📈 Tu achètes ${qty} action(s) ${st.name} à ${fmtMoney(st.price)} (-${fmtMoney(cost)}).`;
-    } },
+  { id: 'buy_stock', label: '📈 Acheter des actions', icon: '📈', condition: s => s.player.money > 50, custom: { kind: 'stock' } },
   { id: 'sell_stock', label: '💹 Vendre mes actions', icon: '💹', condition: s => (s.stocks || []).length > 0,
     apply: s => {
       const st = pick(s.stocks);
@@ -48,19 +34,9 @@ const ACTIONS = [
       s.player.money += gain;
       const pl = Math.round(st.shares * (st.price - st.avg));
       s.stocks = s.stocks.filter(x => x.id !== st.id);
-      return `💹 Tu revends ${st.shares} ${stockById(st.id).name} pour ${fmtMoney(gain)} (${pl >= 0 ? 'plus-value +' : 'moins-value '}${fmtMoney(Math.abs(pl))}).`;
+      return `💹 Tu revends ${st.shares.toFixed(2)} ${stockById(st.id).name} pour ${fmtMoney(gain)} (${pl >= 0 ? 'plus-value +' : 'moins-value '}${fmtMoney(Math.abs(pl))}).`;
     } },
-  { id: 'buy_crypto', label: '🪙 Acheter de la crypto', icon: '🪙', condition: s => s.player.money > 200,
-    apply: s => {
-      const c = pick(CRYPTOS);
-      const amt = Math.min(800, s.player.money * 0.3);
-      const qty = amt / c.price;
-      s.player.money -= amt;
-      s.cryptos = s.cryptos || [];
-      const ex = s.cryptos.find(x => x.id === c.id);
-      if (ex) { ex.avg = (ex.avg * ex.amount + amt) / (ex.amount + qty); ex.amount += qty; } else s.cryptos.push({ id: c.id, amount: qty, avg: c.price, price: c.price });
-      return `🪙 Tu achètes ${qty.toFixed(4)} ${c.name} pour ${fmtMoney(amt)}. Très volatile !`;
-    } },
+  { id: 'buy_crypto', label: '🪙 Acheter de la crypto', icon: '🪙', condition: s => s.player.money > 50, custom: { kind: 'crypto' } },
   { id: 'sell_crypto', label: '🪙 Vendre ma crypto', icon: '🪙', condition: s => (s.cryptos || []).length > 0,
     apply: s => {
       const c = pick(s.cryptos);
@@ -70,26 +46,9 @@ const ACTIONS = [
       s.cryptos = s.cryptos.filter(x => x.id !== c.id);
       return `🪙 Tu revends ta ${cryptoById(c.id).name} pour ${fmtMoney(val)} (${pl >= 0 ? 'gain +' : 'perte '}${fmtMoney(Math.abs(pl))}).`;
     } },
-  { id: 'buy_property', label: '🏡 Acheter un bien immobilier', icon: '🏡', condition: s => s.player.money > propertyPrice(s) * 0.8,
-    apply: s => {
-      const p = Math.round(propertyPrice(s) * (0.8 + rand() * 0.4));
-      s.player.money -= p;
-      s.properties = s.properties || [];
-      const prop = { value: p, rent: Math.round(p * 0.005), name: pick(['Studio','2-pièces','Maison','Appartement','Local commercial']) };
-      s.properties.push(prop);
-      if (!s.ownsHome) { s.ownsHome = true; s.homeValue = p; }
-      return `🏡 Bien acheté : ${prop.name} pour ${fmtMoney(p)}${s.ownsHome ? ' (tu y vis, fini le loyer !)' : ''}. Loyer potentiel : +${fmtMoney(prop.rent)}/mois.`;
-    } },
-  { id: 'sell_property', label: '🏡 Vendre un bien', icon: '🏡', condition: s => (s.properties || []).length > 0,
-    apply: s => {
-      const i = randInt(0, s.properties.length - 1);
-      const prop = s.properties[i];
-      const sell = Math.round(prop.value * (0.9 + rand() * 0.3));
-      s.player.money += sell;
-      s.properties.splice(i, 1);
-      if (s.ownsHome && s.homeValue === prop.value) { s.ownsHome = false; s.homeValue = 0; }
-      return `🏡 ${prop.name} vendu ${fmtMoney(sell)} (${sell >= prop.value ? 'belle plus-value !' : 'moins-value...'})`;
-    } },
+  { id: 'pension_deposit', label: '🏦 Verser sur ma retraite', icon: '🏦', condition: s => s.player.money > 100, custom: { kind: 'amount', min: 50, label: 'Montant à verser (€)' } },
+  { id: 'insure', label: '🛡️ Souscrire une assurance', icon: '🛡️', condition: s => !s.insurance && s.player.money > 100, custom: { kind: 'insurance' } },
+  { id: 'buy_property', label: '🏡 Acheter un bien immobilier', icon: '🏡', condition: s => s.player.money > propertyPrice(s) * 0.6, custom: { kind: 'property' } },
   { id: 'propose', label: '💍 Demander en mariage', icon: '💍', condition: s => s.partner && !s.married && s.partner.love > 50 && s.player.money > 2000,
     apply: s => {
       if (rand() < 0.65) { const c = Math.round(3000 * countryOf(s).costOfLiving); s.player.money -= c; s.married = true; s.partner.love = 100; s.player.happiness += 15; s.flags.married = true; return `💒 ${s.partner.name} dit OUI ! Mariage à ${fmtMoney(c)}. Amour = 100, Bonheur +15 !`; }
@@ -97,8 +56,8 @@ const ACTIONS = [
       return `💔 ${s.partner.name} refuse... Amour -15, Bonheur -8.`;
     } },
   { id: 'have_baby', label: '👶 Avoir un enfant', icon: '👶', condition: s => (s.married || (s.partner && s.partner.love > 60)) && s.player.age < 45 && !s.pregnant,
-    apply: s => { s.pregnant = 9; s.player.happiness += 8; return `🤰 Une grossesse commence ! Naissance dans 9 mois. Bonheur +8.`; } },
-  { id: 'gift_partner', label: '🎁 Offrir un cadeau à mon/ma partenaire', icon: '🎁', condition: s => !!s.partner && s.player.money > 100,
+    apply: s => { s.pregnant = 36; s.player.happiness += 8; return `🤰 Une grossesse commence ! Naissance dans 9 mois. Bonheur +8.`; } },
+  { id: 'gift_partner', label: '🎁 Cadeau à mon/ma partenaire', icon: '🎁', condition: s => !!s.partner && s.player.money > 100,
     apply: s => { const c = 100; s.player.money -= c; s.partner.love = clamp(s.partner.love + 8, 0, 100); s.player.happiness += 5; return `🎁 ${s.partner.name} adore ! -${fmtMoney(c)}. Amour +8, Bonheur +5.`; } },
   { id: 'sport', label: '🏃 Faire du sport', icon: '🏃', condition: () => true,
     apply: s => { s.player.health = Math.min(100, s.player.health + 6); s.player.happiness += 3; return `🏃 Séance de sport : Santé +6, Bonheur +3.`; } },

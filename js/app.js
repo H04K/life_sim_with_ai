@@ -92,8 +92,8 @@ function bilanCols(b) {
 }
 function bilanPanel() {
   const parts = [];
-  if (S.lastMonthBilan) parts.push(`<details class="bilan-panel" open><summary>📅 BILAN MENSUEL complet — ${S.lastMonthBilan.date}</summary>${bilanCols(S.lastMonthBilan)}</details>`);
-  if (S.lastBilan) parts.push(`<details class="bilan-panel"><summary>📒 Cette semaine (${S.lastBilan.date}) — montants au prorata (mensuel ÷ 4)</summary>${bilanCols(S.lastBilan)}</details>`);
+  if (S.lastMonthBilan) parts.push(`<details class="panel bilan-panel" open><summary>📅 BILAN MENSUEL complet — ${S.lastMonthBilan.date}</summary>${bilanCols(S.lastMonthBilan)}</details>`);
+  if (S.lastBilan) parts.push(`<details class="panel bilan-panel"><summary>📒 Cette semaine (${S.lastBilan.date}) — montants au prorata (mensuel ÷ 4)</summary>${bilanCols(S.lastBilan)}</details>`);
   return parts.join('');
 }
 function lifePanel() {
@@ -109,23 +109,25 @@ function lifePanel() {
   if (S.pension > 0) rows.push(`<div class="life-row"><span>🏦 Retraite</span><b>${fmtMoney(S.pension)}</b></div>`);
   if (S.job) rows.push(`<div class="life-row"><span>💼 Emploi</span><b>${S.job.title} — ${fmtMoney(S.job.salary)}/mois</b></div>`);
   rows.push(`<div class="life-row"><span>💎 Patrimoine total</span><b>${fmtMoney(totalWealth(S))}</b></div>`);
-  return `<details class="life-panel"><summary>👤 Ma vie en un coup d'œil</summary>${rows.join('')}</details>`;
+  const trophies = ENDINGS.filter(e => !e.id.startsWith('retired') && e.id !== 'death' && S.flags['trophy_' + e.id]);
+  if (trophies.length) rows.push(`<div class="life-row"><span>🏆 Trophées</span><b>${trophies.map(t => t.trophy).join(' ')}</b></div>`);
+  return `<details class="panel life-panel"><summary>👤 Ma vie en un coup d'œil</summary>${rows.join('')}</details>`;
 }
 function portfolioPanel() {
   if (!(S.stocks || []).length && !(S.cryptos || []).length && !(S.properties || []).length) return '';
-  let html = `<details class="life-panel" open><summary>📊 Mes investissements</summary>`;
-  (S.properties || []).forEach(pr => { html += `<div class="life-row"><span>🏡 ${pr.name}</span><b>valeur ${fmtMoney(pr.value)} · loyer +${fmtMoney(pr.rent)}/mois</b></div>`; });
+  let html = `<details class="panel life-panel" open><summary>📊 Mes investissements</summary>`;
+  (S.properties || []).forEach((pr, i) => { html += `<div class="life-row"><span>🏡 ${pr.name}</span><b>valeur ${fmtMoney(pr.value)} · +${fmtMoney(pr.rent)}/mois <button class="btn secondary small" data-prop="${i}" style="margin-left:8px;padding:4px 10px;font-size:.72rem">Vendre</button></b></div>`; });
   (S.stocks || []).forEach(st => { const s0 = stockById(st.id); const pl = Math.round(st.shares * (st.price - st.avg)); html += `<div class="life-row"><span>📈 ${s0.name}</span><b>${st.shares} act. @ ${fmtMoney(st.price)} (${pl >= 0 ? '+' : ''}${fmtMoney(pl)})</b></div>`; });
   (S.cryptos || []).forEach(cr => { const c0 = cryptoById(cr.id); const pl = Math.round(cr.amount * (cr.price - cr.avg)); html += `<div class="life-row"><span>🪙 ${c0.name}</span><b>${cr.amount.toFixed(4)} @ ${cr.price.toFixed(2)} (${pl >= 0 ? '+' : ''}${fmtMoney(pl)})</b></div>`; });
   return html + '</details>';
 }
 function actionsPanel() {
   const avail = ACTIONS.filter(a => !a.condition || a.condition(S));
-  return `<details class="life-panel"><summary>🎬 Actions de vie (${avail.length} disponibles — ne font pas passer le temps)</summary>
+  return `<details class="panel life-panel"><summary>🎬 Actions de vie (${avail.length} disponibles — ne font pas passer le temps)</summary>
     <div class="actions-grid">${avail.map(a => `<button class="choice-btn act-btn" data-action="${a.id}">${a.icon} ${a.label}</button>`).join('')}</div></details>`;
 }
 function historyPanel() {
-  return `<details class="log"><summary>📜 Journal des décisions (${S.history.length})</summary>
+  return `<details class="panel log"><summary>📜 Journal des décisions (${S.history.length})</summary>
     ${S.history.slice(0, 30).map(h => `<div class="hist-item"><div class="hist-head">[${h.date}] ${h.tag} — <i>${h.choice}</i> ${h.verdict.emoji}</div><div class="hist-result">${h.result}</div><div class="hist-deltas">${h.deltas.map(d => `<span class="delta-chip ${d.delta >= 0 ? 'up' : 'down'}">${d.emoji}${d.label} ${d.delta >= 0 ? '+' : ''}${d.delta}${d.unit === '€' ? '€' : d.unit}</span>`).join('')}</div></div>`).join('')}
   </details>`;
 }
@@ -159,9 +161,14 @@ function showGame() {
   const p = S.player, c = countryOf(S);
   const choices = currentEventObj.choices.filter(ch => !ch.condition || ch.condition(S));
 
+  const agePct = clamp((p.age - START_AGE_MIN) / (DEATH_AGE - START_AGE_MIN) * 100, 0, 100);
   app.innerHTML = `
     <div class="hud">
-      <div class="hud-top"><span class="hud-date">📅 ${currentDateLabel()} · ${p.age} ans</span><span class="hud-money ${p.money < 0 ? 'negative' : ''}">${fmtMoney(p.money)}</span></div>
+      <div class="hud-top"><span class="hud-date">📅 ${currentDateLabel()}</span><span class="hud-money ${p.money < 0 ? 'negative' : ''}">${fmtMoney(p.money)}</span></div>
+      <div class="age-bar-wrap">
+        <div class="age-bar-label"><span>🎂 ${p.age} ans</span><span>durée de vie max : ${DEATH_AGE} ans</span></div>
+        <div class="age-bar"><div style="width:${agePct}%"></div></div>
+      </div>
       <div class="hud-stats">
         ${statChip('❤️', Math.round(p.health), p.health > 50 ? 'var(--green)' : 'var(--red)', 'Santé')}
         ${statChip('😊', Math.round(p.happiness), 'var(--gold)', 'Bonheur')}
@@ -192,26 +199,98 @@ function showGame() {
       const choice = real[i];
       const idx = currentEventObj.choices.indexOf(choice);
       const res = applyChoice(currentEventObj, idx);
-      if (res && res.id) showEnding(res); else showGame();
+      if (res && res.id) showEnding(res); else { showGame(); showNewTrophies(); }
     };
   });
   app.querySelectorAll('.act-btn').forEach(btn => {
     btn.onclick = () => {
+      const action = ACTIONS.find(a => a.id === btn.dataset.action);
+      if (action && action.custom) { openCustomModal(action); return; }
       const res = lifeAction(btn.dataset.action);
-      if (res && res.id) showEnding(res); else showGame();
+      if (res && res.id) showEnding(res); else { showGame(); showNewTrophies(); }
+    };
+  });
+  app.querySelectorAll('[data-prop]').forEach(btn => {
+    btn.onclick = () => {
+      const res = customAction('sell_property', { index: +btn.dataset.prop });
+      if (res && res.id) showEnding(res); else { showGame(); showNewTrophies(); }
     };
   });
   document.getElementById('btn-abandon').onclick = () => { if (confirm('Abandonner cette vie ?')) { wipeSave(); S = null; showCreate(); } };
 }
 
+/* ---------- Modale de montant / paramètre choisi ---------- */
+function openCustomModal(action) {
+  const kind = action.custom.kind;
+  let body = '';
+  if (kind === 'stock' || kind === 'crypto') {
+    const list = kind === 'stock' ? STOCKS : CRYPTOS;
+    const cur = (kind === 'stock' ? (S.stocks || []) : (S.cryptos || [])).map(x => ({ id: x.id, price: x.price }));
+    const priceOf = id => { const ex = cur.find(x => x.id === id); return ex ? ex.price : list.find(l => l.id === id).price; };
+    body = `<div class="form-group"><label>Quoi acheter ?</label><select id="m-pick">${list.map(l => `<option value="${l.id}">${l.name} — ${fmtMoney(priceOf(l.id))}</option>`).join('')}</select></div>
+      <div class="form-group"><label>Montant : <b id="m-amt-val">${fmtMoney(Math.min(1000, S.player.money))}</b> (dispo : ${fmtMoney(S.player.money)})</label>
+      <input type="range" id="m-amt" min="10" max="${Math.max(10, Math.floor(S.player.money))}" step="10" value="${Math.min(1000, Math.max(10, Math.floor(S.player.money)))}" /></div>`;
+  } else if (kind === 'amount') {
+    body = `<div class="form-group"><label>${action.custom.label} — dispo : ${fmtMoney(S.player.money)}</label>
+      <input type="range" id="m-amt" min="${action.custom.min}" max="${Math.max(action.custom.min, Math.floor(S.player.money))}" step="50" value="${Math.min(500, Math.max(action.custom.min, Math.floor(S.player.money)))}" />
+      <b id="m-amt-val">${fmtMoney(Math.min(500, Math.max(action.custom.min, Math.floor(S.player.money))))}</b></div>`;
+  } else if (kind === 'insurance') {
+    const c = countryOf(S);
+    body = `<div class="form-group"><label>Choisis ta formule (prélèvement mensuel)</label>
+      <div class="ins-plan" data-plan="basic"><b>🛡️ Basique</b><span>${fmtMoney(Math.round(20 * c.costOfLiving))}/mois — soins remboursés à 30%</span></div>
+      <div class="ins-plan" data-plan="standard"><b>🛡️🛡️ Standard</b><span>${fmtMoney(Math.round(40 * c.costOfLiving))}/mois — soins remboursés à 50%</span></div>
+      <div class="ins-plan" data-plan="premium"><b>🛡️🛡️🛡️ Premium</b><span>${fmtMoney(Math.round(80 * c.costOfLiving))}/mois — soins remboursés à 70%</span></div></div>`;
+  } else if (kind === 'property') {
+    const listings = propertyListings();
+    body = `<div class="form-group"><label>Biens disponibles (${countryOf(S).flag} ${countryOf(S).name}) — dispo : ${fmtMoney(S.player.money)}</label>
+      ${listings.map((pr, i) => `<div class="ins-plan" data-propbuy="${i}"><b>🏡 ${pr.name}</b><span>${fmtMoney(pr.price)} — rapportera +${fmtMoney(pr.rent)}/mois</span></div>`).join('')}</div>`;
+  }
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `<div class="modal"><h3>${action.icon} ${action.label}</h3>${body}<div style="display:flex;gap:10px;margin-top:18px"><button class="btn" id="m-ok" style="flex:1">Valider</button><button class="btn secondary" id="m-cancel" style="flex:1">Annuler</button></div></div>`;
+  document.body.appendChild(modal);
+  const amt = modal.querySelector('#m-amt');
+  if (amt) amt.oninput = () => { modal.querySelector('#m-amt-val').textContent = fmtMoney(+amt.value); };
+  modal.querySelector('#m-cancel').onclick = () => modal.remove();
+  modal.querySelectorAll('.ins-plan').forEach(p => p.onclick = () => {
+    modal.querySelectorAll('.ins-plan').forEach(x => x.classList.remove('selected'));
+    p.classList.add('selected');
+  });
+  modal.querySelector('#m-ok').onclick = () => {
+    let res = null;
+    if (kind === 'stock') res = customAction('buy_stock', { stockId: modal.querySelector('#m-pick').value, amount: +amt.value });
+    else if (kind === 'crypto') res = customAction('buy_crypto', { cryptoId: modal.querySelector('#m-pick').value, amount: +amt.value });
+    else if (kind === 'amount') res = customAction('pension_deposit', { amount: +amt.value });
+    else if (kind === 'insurance') {
+      const sel = modal.querySelector('.ins-plan.selected');
+      if (!sel) { toast('Choisis une formule.'); return; }
+      res = customAction('insure', { plan: sel.dataset.plan });
+    } else if (kind === 'property') {
+      const sel = modal.querySelector('.ins-plan.selected');
+      if (!sel) { toast('Choisis un bien.'); return; }
+      res = customAction('buy_property', { property: propertyListings()[+sel.dataset.propbuy] });
+    }
+    modal.remove();
+    if (res && res.id) showEnding(res); else { showGame(); showNewTrophies(); }
+  };
+}
+
+function showNewTrophies() {
+  if (S.newTrophies) S.newTrophies.forEach(t => toast(`🏆 Trophée débloqué : ${t.trophy} ${t.title} !`));
+  S.newTrophies = [];
+}
+
 /* ---------- Fin ---------- */
 function showEnding(ending) {
   const p = S.player;
+  const trophies = ENDINGS.filter(e => !['death'].includes(e.id) && !e.id.startsWith('retired') && S.flags['trophy_' + e.id]);
+  const best = S.bestTrophy || ending;
   app.innerHTML = `
     <div class="ending">
-      <div class="trophy">${ending.trophy}</div>
+      <div class="trophy">${best.trophy}</div>
       <h1>${ending.title}</h1>
       <p class="end-desc">${ending.desc(S)}</p>
+      ${trophies.length ? `<div class="trophies-row">${trophies.map(t => `<span class="trophy-badge" title="${t.title}">${t.trophy}</span>`).join('')}</div><p style="font-size:.8rem;color:var(--muted);margin-bottom:16px">${trophies.length} trophée(s) débloqué(s) pendant ta vie</p>` : ''}
       <div class="final-stats">
         <div class="row"><span>👤</span><span>${p.name}, ${p.age} ans — ${countryOf(S).flag} ${countryOf(S).name}</span></div>
         <div class="row"><span>💎 Patrimoine total</span><span>${fmtMoney(totalWealth(S))}</span></div>

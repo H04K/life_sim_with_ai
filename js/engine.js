@@ -190,26 +190,138 @@ function applyChoice(event, choiceIndex) {
   return end || { event, result };
 }
 
-/* ---------- Actions libres (ne font pas avancer le temps) ---------- */
-function lifeAction(actionId) {
-  const action = ACTIONS.find(a => a.id === actionId);
-  if (!action || (action.condition && !action.condition(S))) return null;
-  const before = snapshot();
-  const result = action.apply(S);
+/* ---------- Actions libres (ne font JAMAIS avancer le temps) ---------- */
+function commitAction(label, result, before) {
   const deltas = computeDeltas(before);
   const v = verdict(deltas);
-  S.lastDeltas = { deltas, verdict: v, eventTag: '🎬 Action libre', choiceLabel: action.label, result };
-  S.history.unshift({ date: weekLabel(), tag: '🎬 Action', choice: action.label, result, deltas, verdict: v });
-  addLog(`🎬 ${action.label} → ${result}`);
+  S.lastDeltas = { deltas, verdict: v, eventTag: '🎬 Action libre', choiceLabel: label, result };
+  S.history.unshift({ date: weekLabel(), tag: '🎬 Action', choice: label, result, deltas, verdict: v });
+  addLog(`🎬 ${label} → ${result}`);
   const end = checkEndings();
   save();
   return end || { result, deltas, verdict: v };
 }
 
-/* ---------- Fins ---------- */
+function lifeAction(actionId) {
+  const action = ACTIONS.find(a => a.id === actionId);
+  if (!action || (action.condition && !action.condition(S))) return null;
+  const before = snapshot();
+  const result = action.apply(S);
+  return commitAction(action.label, result, before);
+}
+
+/* ---------- Actions avec montant / paramètre choisi par le joueur ---------- */
+function customAction(id, params) {
+  const p = S.player;
+  const before = snapshot();
+  let result = '';
+  if (id === 'buy_stock') {
+    const st = stockById(params.stockId);
+    const amount = Math.round(params.amount);
+    if (amount < 10) result = 'Montant trop faible.';
+    else if (amount > p.money) result = 'Fonds insuffisants.';
+    else {
+      const qty = amount / st.price;
+      p.money -= amount;
+      S.stocks = S.stocks || [];
+      const ex = S.stocks.find(x => x.id === st.id);
+      if (ex) { ex.avg = (ex.avg * ex.shares + amount) / (ex.shares + qty); ex.shares += qty; } else S.stocks.push({ id: st.id, shares: qty, avg: st.price, price: st.price });
+      result = `📈 Tu achètes ${qty.toFixed(2)} action(s) ${st.name} @ ${fmtMoney(st.price)} pour ${fmtMoney(amount)}.`;
+    }
+  } else if (id === 'buy_crypto') {
+    const c = cryptoById(params.cryptoId);
+    const amount = Math.round(params.amount);
+    if (amount < 10) result = 'Montant trop faible.';
+    else if (amount > p.money) result = 'Fonds insuffisants.';
+    else {
+      const qty = amount / c.price;
+      p.money -= amount;
+      S.cryptos = S.cryptos || [];
+      const ex = S.cryptos.find(x => x.id === c.id);
+      if (ex) { ex.avg = (ex.avg * ex.amount + amount) / (ex.amount + qty); ex.amount += qty; } else S.cryptos.push({ id: c.id, amount: qty, avg: c.price, price: c.price });
+      result = `🪙 Tu achètes ${qty.toFixed(4)} ${c.name} pour ${fmtMoney(amount)}.`;
+    }
+  } else if (id === 'pension_deposit') {
+    const amount = Math.round(params.amount);
+    if (amount > p.money) result = 'Fonds insuffisants.';
+    else if (amount < 50) result = 'Minimum 50 €.';
+    else { p.money -= amount; S.pension = (S.pension || 0) + amount; result = `🏦 +${fmtMoney(amount)} versés sur ton épargne retraite (2%/an composés). Total : ${fmtMoney(S.pension)}.`; }
+  } else if (id === 'insure') {
+    const plans = { basic: { name: 'Basique', monthly: Math.round(20 * countryOf(S).costOfLiving), cover: 0.3 }, standard: { name: 'Standard', monthly: Math.round(40 * countryOf(S).costOfLiving), cover: 0.5 }, premium: { name: 'Premium', monthly: Math.round(80 * countryOf(S).costOfLiving), cover: 0.7 } };
+    const plan = plans[params.plan];
+    if (!plan) result = 'Formule inconnue.';
+    else if (S.insurance) result = 'Tu es déjà assuré.';
+    else { S.insurance = { monthly: plan.monthly, cover: plan.cover, name: plan.name }; p.health += 3; result = `🛡️ Assurance ${plan.name} souscrite : -${fmtMoney(plan.monthly)}/mois, remboursements ${Math.round(plan.cover*100)}% des soins. Santé +3.`; }
+  } else if (id === 'buy_property') {
+    const prop = params.property;
+    if (!prop) result = 'Aucun bien choisi.';
+    else if (prop.price > p.money) result = 'Fonds insuffisants.';
+    else {
+      p.money -= prop.price;
+      S.properties = S.properties || [];
+      S.properties.push({ name: prop.name, value: prop.price, rent: prop.rent });
+      if (!S.ownsHome) { S.ownsHome = true; S.homeValue = prop.price; }
+      result = `🏡 ${prop.name} acheté pour ${fmtMoney(prop.price)}${S.ownsHome ? ' — tu y vis, fini le loyer !' : ''} Loyer : +${fmtMoney(prop.rent)}/mois.`;
+    }
+  } else if (id === 'sell_property') {
+    const i = params.index;
+    if (!S.properties || !S.properties[i]) result = 'Bien introuvable.';
+    else {
+      const prop = S.properties[i];
+      const sell = Math.round(prop.value * (0.9 + rand() * 0.3));
+      p.money += sell;
+      S.properties.splice(i, 1);
+      if (S.ownsHome && S.homeValue === prop.value) { S.ownsHome = false; S.homeValue = 0; }
+      result = `🏡 ${prop.name} vendu ${fmtMoney(sell)} (${sell >= prop.value ? 'plus-value +' : 'moins-value '}${fmtMoney(Math.abs(sell - prop.value))}).`;
+    }
+  }
+  return commitAction('🎬 ' + id, result, before);
+}
+
+/* Génère une liste de biens disponibles à l'achat */
+function propertyListings() {
+  const c = countryOf(S);
+  const base = propertyPrice(S);
+  return [
+    { name: 'Studio 25m²', price: Math.round(base * 0.7), rent: Math.round(base * 0.7 * 0.005) },
+    { name: '2-pièces 45m²', price: base, rent: Math.round(base * 0.005) },
+    { name: 'Maison 90m²', price: Math.round(base * 1.8), rent: Math.round(base * 1.8 * 0.0045) },
+    { name: 'Appartement 70m²', price: Math.round(base * 1.4), rent: Math.round(base * 1.4 * 0.005) },
+    { name: 'Local commercial', price: Math.round(base * 2.2), rent: Math.round(base * 2.2 * 0.007) },
+  ].map(p => ({ ...p, price: Math.round(p.price / 100) * 100, rent: Math.round(p.rent / 10) * 10 }));
+}
+
+/* ---------- Fins ----------
+   Règle : la partie ne s'arrête QUE à la mort du perso (santé 0 ou âge 90).
+   Tous les autres "trophées" (riche, licorne, entrepreneur...) se débloquent
+   en cours de partie sans arrêter le jeu. */
+function isGameOver(e) { return e.id === 'death' || e.id.startsWith('retired'); }
+
 function checkEndings() {
-  const sorted = [...ENDINGS].sort((a, b) => a.priority - b.priority);
-  for (const e of sorted) { if (e.check(S)) { S.ending = e; addLog(`🏁 ${e.trophy} ${e.title}`); save(); return e; } }
+  // Trophées débloqués (sans game over)
+  S.newTrophies = [];
+  for (const e of ENDINGS) {
+    if (isGameOver(e)) continue;
+    if (e.check(S) && !S.flags['trophy_' + e.id]) {
+      S.flags['trophy_' + e.id] = true;
+      S.newTrophies.push(e);
+      addLog(`🏆 TROPHÉE débloqué : ${e.trophy} ${e.title} !`);
+    }
+  }
+  // Game over uniquement à la mort
+  const go = ENDINGS.filter(isGameOver).sort((a, b) => a.priority - b.priority);
+  for (const e of go) {
+    if (e.check(S)) {
+      S.ending = e;
+      // le trophée "principal" = meilleur trophée débloqué, sinon la fin elle-même
+      const trophies = ENDINGS.filter(x => !isGameOver(x) && S.flags['trophy_' + x.id]).sort((a, b) => a.priority - b.priority);
+      S.bestTrophy = trophies[0] || e;
+      addLog(`🏁 Fin de vie : ${e.trophy} ${e.title}`);
+      save();
+      return e;
+    }
+  }
+  save();
   return null;
 }
 
