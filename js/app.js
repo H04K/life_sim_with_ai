@@ -82,14 +82,19 @@ function deltasPanel() {
   const { deltas, verdict, eventTag, choiceLabel } = S.lastDeltas;
   return `<div class="delta-panel"><div class="delta-verdict">${verdict.emoji} <b>${verdict.text}</b></div><div class="delta-sub">${eventTag} → ${choiceLabel}</div><div class="delta-chips">${deltas.map(d => `<span class="delta-chip ${d.delta >= 0 ? 'up' : 'down'}">${d.emoji} ${d.label} ${d.delta >= 0 ? '+' : ''}${d.delta}${d.unit === '€' ? ' €' : d.unit}</span>`).join('')}</div></div>`;
 }
-function bilanPanel() {
-  const b = S.lastBilan; if (!b) return '';
+function bilanCols(b) {
   const total = b.revenus.reduce((a, r) => a + r.amount, 0) + b.depenses.reduce((a, r) => a + r.amount, 0);
-  return `<details class="bilan-panel"><summary>💸 Bilan de ${b.date} : <b style="color:${total >= 0 ? 'var(--green)' : 'var(--red)'}">${total >= 0 ? '+' : ''}${fmtMoney(total)}</b> — d'où vient / où part ton argent</summary>
+  return `<div class="bilan-total">Total : <b style="color:${total >= 0 ? 'var(--green)' : 'var(--red)'}">${total >= 0 ? '+' : ''}${fmtMoney(total)}</b></div>
     <div class="bilan-cols">
       <div><div class="bilan-h">✅ Revenus</div>${b.revenus.map(r => `<div class="bilan-row"><span>${r.label}</span><b style="color:var(--green)">+${fmtMoney(r.amount)}</b></div>`).join('') || '<div class="bilan-row">—</div>'}</div>
       <div><div class="bilan-h">❌ Dépenses</div>${b.depenses.map(r => `<div class="bilan-row"><span>${r.label}</span><b style="color:${r.amount === 0 ? 'var(--muted)' : 'var(--red)'}">${r.amount === 0 ? '—' : fmtMoney(r.amount)}</b></div>`).join('') || '<div class="bilan-row">—</div>'}</div>
-    </div></details>`;
+    </div>`;
+}
+function bilanPanel() {
+  const parts = [];
+  if (S.lastMonthBilan) parts.push(`<details class="bilan-panel" open><summary>📅 BILAN MENSUEL complet — ${S.lastMonthBilan.date}</summary>${bilanCols(S.lastMonthBilan)}</details>`);
+  if (S.lastBilan) parts.push(`<details class="bilan-panel"><summary>📒 Cette semaine (${S.lastBilan.date}) — montants au prorata (mensuel ÷ 4)</summary>${bilanCols(S.lastBilan)}</details>`);
+  return parts.join('');
 }
 function lifePanel() {
   const rows = [];
@@ -215,7 +220,7 @@ function showEnding(ending) {
         <div class="row"><span>💞 Vie amoureuse</span><span>${S.married ? 'Marié(e)' : S.partner ? 'En couple' : 'Célibataire'}${S.children.length ? ' · 👶 ' + S.children.length + ' enfant(s)' : ''}</span></div>
         <div class="row"><span>❤️ Santé</span><span>${Math.round(p.health)}/100</span></div>
         <div class="row"><span>😊 Bonheur</span><span>${Math.round(p.happiness)}/100</span></div>
-        <div class="row"><span>📅 Durée</span><span>${S.month} mois · ${S.history.length} décisions</span></div>
+        <div class="row"><span>📅 Durée</span><span>${S.week} semaines (${Math.floor(S.week / 48)} ans) · ${S.history.length} décisions</span></div>
       </div>
       <button class="btn" id="btn-again">🔄 Rejouer</button><br /><br /><a class="btn secondary small" href="index.html">🏠 Accueil</a>
     </div>`;
@@ -224,7 +229,7 @@ function showEnding(ending) {
 
 /* ---------- Divers ---------- */
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
-function currentDateLabelOf(st) { const m = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc']; return `${m[st.month % 12]} ${2026 + Math.floor(st.month / 12)}`; }
+function currentDateLabelOf(st) { const m = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc']; const mo = Math.floor(st.week / 4); return `${m[mo % 12]} ${2026 + Math.floor(mo / 12)} · S${(st.week % 4) + 1}`; }
 
 function initGamePage() {
   const saved = load();

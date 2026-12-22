@@ -16,9 +16,9 @@ function newGame(cfg) {
     properties: [], stocks: [], cryptos: [],
     car: null, insurance: null, pension: 0,
     partner: null, married: false, pregnant: 0, children: [], pet: null,
-    month: 0, log: [], history: [],
+    week: 0, log: [], history: [],
     flags: {}, cooldowns: {},
-    lastBilan: null, lastDeltas: null,
+    lastBilan: null, lastMonthBilan: null, monthAcc: null, lastDeltas: null,
     ending: null,
   };
   if (cfg.money < 0) S.player.money = cfg.money; // dette de départ = argent négatif + loan
@@ -70,54 +70,70 @@ function verdict(deltas) {
   return { emoji: '💀', text: 'Aïe. Conséquences lourdes.' };
 }
 
-/* ---------- Mois ---------- */
-function playMonth() {
+/* ---------- Semaine (1 décision = 1 semaine ; 4 semaines = 1 mois) ---------- */
+const WEEKS_PER_MONTH = 4;
+
+function playWeek() {
   if (S.ending) return S.ending;
-  S.month++;
+  S.week++;
   const p = S.player, c = countryOf(S);
-  const bilan = { revenus: [], depenses: [], date: monthLabel() };
+  const W = WEEKS_PER_MONTH;
+  const bilan = { revenus: [], depenses: [], date: weekLabel(), kind: 'semaine' };
 
-  if (S.month % 12 === 0) { p.age++; addLog(`🎂 ${p.name} a ${p.age} ans.`); }
+  // accumulateur mensuel
+  if (!S.monthAcc) S.monthAcc = { revenus: [], depenses: [] };
+  const acc = S.monthAcc;
+  const pushBoth = (arr, item) => { bilan[arr].push(item); acc[arr].push(item); };
 
-  // Naissance
-  if (S.pregnant > 0) { S.pregnant--; if (S.pregnant === 0) { const name = pick(['Liam','Emma','Noah','Jade','Gabriel','Louise','Arthur','Chloé','Raphaël','Alice']); S.children.push({ name, age: 0, love: 80 }); p.happiness += 15; addLog(`👶 NAISSANCE de ${name} ! Bonheur +15.`); } }
-  S.children.forEach(ch => { if (S.month % 12 === 0) ch.age++; });
-  if (S.children.length) { const cost = childCost(S) * S.children.length; p.money -= cost; bilan.depenses.push({ label: `👶 Enfants (${S.children.length})`, amount: -cost }); }
-  if (S.pet) { p.money -= 30; bilan.depenses.push({ label: `${S.pet}`, amount: -30 }); }
-  if (S.car) { const wear = Math.round(80 * c.costOfLiving); p.money -= wear; S.car.wear = Math.min(100, S.car.wear + 1); S.car.value = Math.max(500, Math.round(S.car.value * 0.995)); bilan.depenses.push({ label: '🚗 Entretien voiture', amount: -wear }); }
-  if (S.insurance) { p.money -= S.insurance.monthly; bilan.depenses.push({ label: '🛡️ Assurance santé', amount: -S.insurance.monthly }); }
+  if (S.week % (12 * W) === 0) { p.age++; addLog(`🎂 ${p.name} a ${p.age} ans.`); }
 
-  // Revenus
-  (S.properties || []).forEach(pr => { const r = pr.rent; p.money += r; if (!S.ownsHome || pr.value !== S.homeValue) bilan.revenus.push({ label: `🏢 Loyer ${pr.name}`, amount: r }); });
-  if (S.job) { p.money += S.job.salary; bilan.revenus.push({ label: `💼 Salaire (${S.job.title})`, amount: S.job.salary }); }
-  if (S.married && S.partner && S.partner.income) { const half = Math.round(S.partner.income / 2); p.money += half; bilan.revenus.push({ label: '💞 Revenu conjoint (50%)', amount: half }); }
-  // Dividendes actions (2%/an estimé)
-  (S.stocks || []).forEach(st => { const dv = Math.round(st.shares * st.price * 0.02 / 12); if (dv > 0) { p.money += dv; bilan.revenus.push({ label: `📈 Dividendes ${stockById(st.id).name}`, amount: dv }); } });
-  // Pension : intérêts composés 2%/an
-  if (S.pension > 0) { const i = Math.round(S.pension * 0.02 / 12); S.pension += i; bilan.revenus.push({ label: '🏦 Intérêts épargne retraite', amount: i }); }
+  // Naissance (9 mois = 36 semaines)
+  if (S.pregnant > 0) { S.pregnant--; if (S.pregnant === 0) { const name = pick(['Liam','Emma','Noah','Jade','Gabriel','Louise','Arthur','Chloée','Raphaël','Alice']); S.children.push({ name, age: 0, love: 80 }); p.happiness += 15; addLog(`👶 NAISSANCE de ${name} ! Bonheur +15.`); } }
+  S.children.forEach(ch => { if (S.week % (12 * W) === 0) ch.age++; });
 
-  // Dépenses fixes
-  if (!S.ownsHome) { const r = rentFor(S); p.money -= r; bilan.depenses.push({ label: '🏠 Loyer', amount: -r }); }
-  else bilan.depenses.push({ label: '🏠 (Propriétaire : pas de loyer)', amount: 0 });
+  // --- Dépenses hebdo (mensuel / 4) ---
+  if (S.children.length) { const cost = Math.round(childCost(S) * S.children.length / W); p.money -= cost; pushBoth('depenses', { label: `👶 Enfants (${S.children.length})`, amount: -cost }); }
+  if (S.pet) { const cost = Math.round(30 / W); p.money -= cost; pushBoth('depenses', { label: `${S.pet}`, amount: -cost }); }
+  if (S.car) { const cost = Math.round(80 * c.costOfLiving / W); p.money -= cost; S.car.wear = Math.min(100, S.car.wear + 0.25); S.car.value = Math.max(500, Math.round(S.car.value * 0.9988)); pushBoth('depenses', { label: '🚗 Entretien voiture', amount: -cost }); }
+  if (S.insurance) { const cost = Math.round(S.insurance.monthly / W); p.money -= cost; pushBoth('depenses', { label: '🛡️ Assurance santé', amount: -cost }); }
+  if (!S.ownsHome) { const r = Math.round(rentFor(S) / W); p.money -= r; pushBoth('depenses', { label: '🏠 Loyer', amount: -r }); }
+  else pushBoth('depenses', { label: '🏠 Propriétaire (pas de loyer)', amount: 0 });
 
-  // Marchés : mise à jour des cours
-  (S.stocks || []).forEach(st => { const s0 = stockById(st.id); st.price = Math.max(1, Math.round(st.price * (1 + (rand() - 0.48) * s0.vol))); });
-  (S.cryptos || []).forEach(cr => { const c0 = cryptoById(cr.id); cr.price = Math.max(0.0001, cr.price * (1 + (rand() - 0.45) * c0.vol)); });
+  // --- Revenus hebdo ---
+  (S.properties || []).forEach(pr => { const r = Math.round(pr.rent / W); p.money += r; if (!S.ownsHome || pr.value !== S.homeValue) pushBoth('revenus', { label: `🏢 Loyer ${pr.name}`, amount: r }); });
+  if (S.job) { const s = Math.round(S.job.salary / W); p.money += s; pushBoth('revenus', { label: `💼 Salaire (${S.job.title})`, amount: s }); }
+  if (S.married && S.partner && S.partner.income) { const half = Math.round(S.partner.income / 2 / W); p.money += half; pushBoth('revenus', { label: '💞 Revenu conjoint (50%)', amount: half }); }
+  (S.stocks || []).forEach(st => { const dv = Math.round(st.shares * st.price * 0.02 / 48); if (dv > 0) { p.money += dv; pushBoth('revenus', { label: `📈 Dividendes ${stockById(st.id).name}`, amount: dv }); } });
+  if (S.pension > 0) { const i = Math.round(S.pension * 0.02 / 48); S.pension += i; pushBoth('revenus', { label: '🏦 Intérêts retraite', amount: i }); }
 
-  // Entreprise
-  if (S.company) { const co = tickCompany(c, p); bilan.revenus.push({ label: `🏢 ${co.name} — CA`, amount: co.monthlyRevenue }); if (co.salaries + co.charges > 0) bilan.depenses.push({ label: `🏢 Salaires + charges`, amount: -(co.salaries + co.charges) }); }
+  // Marchés : cours chaque semaine (volatilité réduite pour garder la même amplitude mensuelle)
+  (S.stocks || []).forEach(st => { const s0 = stockById(st.id); st.price = Math.max(1, Math.round(st.price * (1 + (rand() - 0.48) * s0.vol / 2))); });
+  (S.cryptos || []).forEach(cr => { const c0 = cryptoById(cr.id); cr.price = Math.max(0.0001, cr.price * (1 + (rand() - 0.45) * c0.vol / 2)); });
 
-  // Dette
-  if (S.loan > 0) { const i = Math.round(S.loan * 0.005); p.money -= i; bilan.depenses.push({ label: '🏦 Intérêts dette (0,5%)', amount: -i }); }
+  // Entreprise (hebdo)
+  if (S.company) { const co = tickCompany(c, p, W); pushBoth('revenus', { label: `🏢 ${co.name} — CA`, amount: co.weeklyRevenue }); if (co.weeklyCosts > 0) pushBoth('depenses', { label: `🏢 Salaires + charges`, amount: -co.weeklyCosts }); }
+
+  // Dette (0,5%/mois → /4 par semaine)
+  if (S.loan > 0) { const i = Math.round(S.loan * 0.005 / W); p.money -= i; pushBoth('depenses', { label: '🏦 Intérêts dette', amount: -i }); }
 
   // Usure
-  p.health = clamp(p.health - randInt(0, 1), 1, 100);
-  p.happiness = clamp(p.happiness + (S.job || S.company ? 1 : 0) - randInt(0, 1), 0, 100);
-  if (S.partner) S.partner.love = clamp(S.partner.love - randInt(0, 1), 0, 100);
+  p.health = clamp(p.health - (rand() < 0.3 ? 1 : 0), 1, 100);
+  p.happiness = clamp(p.happiness + (S.job || S.company ? 1 : 0) - (rand() < 0.5 ? 1 : 0), 0, 100);
+  if (S.partner) S.partner.love = clamp(S.partner.love - (rand() < 0.4 ? 1 : 0), 0, 100);
 
   S.lastBilan = bilan;
   const total = bilan.revenus.reduce((a, r) => a + r.amount, 0) + bilan.depenses.reduce((a, r) => a + r.amount, 0);
-  addLog(`📒 Bilan ${bilan.date} : ${total >= 0 ? '+' : ''}${fmtMoney(total)}.`);
+
+  // --- Fin de mois : bilan mensuel complet ---
+  if (S.week % W === 0) {
+    const mb = { revenus: acc.revenus, depenses: acc.depenses, date: weekLabel(), kind: 'mois' };
+    S.lastMonthBilan = mb;
+    S.monthAcc = null;
+    const mtotal = mb.revenus.reduce((a, r) => a + r.amount, 0) + mb.depenses.reduce((a, r) => a + r.amount, 0);
+    addLog(`📒📅 BILAN MENSUEL ${mb.date} : ${mtotal >= 0 ? '+' : ''}${fmtMoney(mtotal)} — ${mb.revenus.length} revenus, ${mb.depenses.length} dépenses.`);
+  } else {
+    addLog(`📒 Semaine ${weekLabel()} : ${total >= 0 ? '+' : ''}${fmtMoney(total)}.`);
+  }
 
   const end = checkEndings();
   if (end) return end;
@@ -125,24 +141,25 @@ function playMonth() {
   return null;
 }
 
-function tickCompany(c, p) {
+function tickCompany(c, p, W) {
   const co = S.company;
-  const market = 0.7 + rand() * 0.6 + Math.sin(S.month / 6) * 0.15;
-  co.monthlyRevenue = Math.round((500 + co.marketing * 800 + co.employees * 600 + co.rd * 150) * (1 + p.skills / 80) * market * c.opportunity);
-  co.salaries = co.employees * Math.round(1200 * c.costOfLiving);
-  co.charges = Math.round(200 * c.costOfLiving + co.rd * 300);
-  const profit = co.monthlyRevenue - co.salaries - co.charges;
+  const market = 0.7 + rand() * 0.6 + Math.sin(S.week / 24) * 0.15;
+  const monthlyRev = Math.round((500 + co.marketing * 800 + co.employees * 600 + co.rd * 150) * (1 + p.skills / 80) * market * c.opportunity);
+  co.weeklyRevenue = Math.round(monthlyRev / W);
+  co.monthlyRevenue = monthlyRev;
+  co.weeklyCosts = Math.round((co.employees * 1200 * c.costOfLiving + 200 * c.costOfLiving + co.rd * 300) / W);
+  const profit = co.weeklyRevenue - co.weeklyCosts;
   co.cash += profit;
-  co.value = Math.max(0, Math.round(co.value * (1 + profit / 100000 * 0.1) + co.rd * 200 + (profit > 0 ? 500 : -300)));
+  co.value = Math.max(0, Math.round(co.value * (1 + profit / 400000) + co.rd * 50 + (profit > 0 ? 120 : -80)));
   if (S.loan > 0 && co.cash > S.loan) { co.cash -= S.loan; addLog(`🏦 Prêt remboursé depuis ${co.name} !`); S.loan = 0; }
-  addLog(`🏢 ${co.name} : CA ${fmtMoney(co.monthlyRevenue)}, résultat ${fmtMoney(profit)}.`);
+  if (S.week % W === 0) addLog(`🏢 ${co.name} : CA hebdo ${fmtMoney(co.weeklyRevenue)}, résultat ${fmtMoney(profit)}.`);
   return co;
 }
 
 /* ---------- Événements ---------- */
 function eventWeight(e) { return typeof e.weight === 'function' ? e.weight(S) : (e.weight ?? 10); }
 function currentEvent() {
-  let pool = EVENTS.filter(e => (!e.condition || e.condition(S)) && eventWeight(e) > 0 && S.month >= (S.cooldowns[e.id] || 0));
+  let pool = EVENTS.filter(e => (!e.condition || e.condition(S)) && eventWeight(e) > 0 && S.week >= (S.cooldowns[e.id] || 0));
   if (!pool.length) { pool = EVENTS.filter(e => !e.condition || e.condition(S)); for (const e of pool) S.cooldowns[e.id] = 0; }
   const total = pool.reduce((s, e) => s + eventWeight(e), 0) || 1;
   let r = Math.random() * total;
@@ -154,9 +171,9 @@ function applyChoice(event, choiceIndex) {
   const before = snapshot();
   const choice = event.choices[choiceIndex];
   if (choice.condition && !choice.condition(S)) return null;
-  playMonth();
+  playWeek();
   const result = choice.apply(S);
-  S.cooldowns[event.id] = S.month + EVENT_COOLDOWN;
+  S.cooldowns[event.id] = S.week + EVENT_COOLDOWN;
   // tracer le coût/gain du choix dans le bilan du mois
   const moneyDelta = S.player.money - before.money;
   if (S.lastBilan && Math.abs(moneyDelta) > 0.5) {
@@ -165,7 +182,7 @@ function applyChoice(event, choiceIndex) {
   const deltas = computeDeltas(before);
   const v = verdict(deltas);
   S.lastDeltas = { deltas, verdict: v, eventTag: event.tag, choiceLabel: choice.label, result };
-  S.history.unshift({ date: monthLabel(), tag: event.tag, choice: choice.label, result, deltas, verdict: v });
+  S.history.unshift({ date: weekLabel(), tag: event.tag, choice: choice.label, result, deltas, verdict: v });
   if (S.history.length > 150) S.history.length = 150;
   addLog(`👉 [${event.tag}] ${choice.label} → ${result}`);
   const end = checkEndings();
@@ -182,7 +199,7 @@ function lifeAction(actionId) {
   const deltas = computeDeltas(before);
   const v = verdict(deltas);
   S.lastDeltas = { deltas, verdict: v, eventTag: '🎬 Action libre', choiceLabel: action.label, result };
-  S.history.unshift({ date: monthLabel(), tag: '🎬 Action', choice: action.label, result, deltas, verdict: v });
+  S.history.unshift({ date: weekLabel(), tag: '🎬 Action', choice: action.label, result, deltas, verdict: v });
   addLog(`🎬 ${action.label} → ${result}`);
   const end = checkEndings();
   save();
@@ -213,9 +230,11 @@ function companyAction(action) {
 }
 
 /* ---------- Logs / dates ---------- */
-function addLog(msg) { S.log.unshift(`[${monthLabel()}] ${msg}`); if (S.log.length > 200) S.log.length = 200; }
-function monthLabel() { const m = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc']; return `${m[S.month % 12]} ${2026 + Math.floor(S.month / 12)}`; }
-function currentDateLabel() { return monthLabel(); }
+function addLog(msg) { S.log.unshift(`[${weekLabel()}] ${msg}`); if (S.log.length > 200) S.log.length = 200; }
+const MONTHS_FR = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
+function monthLabel() { const mIdx = Math.floor(S.week / WEEKS_PER_MONTH); return `${MONTHS_FR[mIdx % 12]} ${2026 + Math.floor(mIdx / 12)}`; }
+function weekLabel() { return `${monthLabel()} · S${(S.week % WEEKS_PER_MONTH) + 1}`; }
+function currentDateLabel() { return weekLabel(); }
 
 /* ---------- Sauvegarde ---------- */
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }

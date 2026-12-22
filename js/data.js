@@ -61,7 +61,7 @@ const BACKSTORIES = [
 ];
 
 const START_AGE_MIN = 18, START_AGE_MAX = 45, DEATH_AGE = 90;
-const EVENT_COOLDOWN = 4;
+const EVENT_COOLDOWN = 16; // semaines (= 4 mois)
 
 /* ---------- Marchés ---------- */
 const STOCKS = [

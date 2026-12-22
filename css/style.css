@@ -188,3 +188,4 @@ body {
 /* ---------- V3 : actions libres ---------- */
 .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .act-btn { margin-bottom: 0 !important; font-size: .85rem !important; padding: 10px 12px !important; }
+.bilan-total { font-size: .95rem; margin-bottom: 8px; }
