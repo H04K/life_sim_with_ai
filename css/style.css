@@ -142,3 +142,45 @@ body {
   box-shadow: 0 8px 24px rgba(0,0,0,.5); z-index: 100; animation: toastIn .25s ease;
 }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ---------- V2 : conséquences (deltas) ---------- */
+.delta-panel {
+  background: linear-gradient(135deg, var(--card2), var(--card));
+  border: 1px solid rgba(108,92,231,.5); border-radius: var(--radius);
+  padding: 14px 16px; margin-bottom: 14px; animation: slideIn .3s ease;
+}
+@keyframes slideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.delta-verdict { font-size: 1rem; margin-bottom: 2px; }
+.delta-sub { font-size: .75rem; color: var(--muted); margin-bottom: 8px; }
+.delta-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.delta-chip {
+  font-size: .78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+}
+.delta-chip.up { background: rgba(0,206,201,.15); color: var(--green); }
+.delta-chip.down { background: rgba(255,118,117,.15); color: var(--red); }
+
+/* ---------- V2 : bilan mensuel ---------- */
+.bilan-panel {
+  background: var(--card); border-radius: var(--radius);
+  padding: 12px 16px; margin-bottom: 14px; font-size: .85rem;
+}
+.bilan-panel summary { cursor: pointer; font-weight: 600; }
+.bilan-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+.bilan-h { font-size: .72rem; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; font-weight: 700; }
+.bilan-row { display: flex; justify-content: space-between; font-size: .8rem; padding: 2px 0; }
+
+/* ---------- V2 : panneau vie perso ---------- */
+.life-panel {
+  background: var(--card); border-radius: var(--radius);
+  padding: 12px 16px; margin-bottom: 14px; font-size: .85rem;
+}
+.life-panel summary { cursor: pointer; font-weight: 600; }
+.life-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: .82rem; }
+.life-row:last-child { border-bottom: none; }
+.life-row span { color: var(--muted); }
+
+/* ---------- V2 : historique ---------- */
+.hist-item { padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.hist-head { font-size: .8rem; font-weight: 600; }
+.hist-result { font-size: .78rem; color: var(--muted); margin: 3px 0; }
+.hist-deltas { display: flex; flex-wrap: wrap; gap: 4px; }
