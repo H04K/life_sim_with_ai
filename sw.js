@@ -1,4 +1,4 @@
-const CACHE = 'life2-cache-v8';
+const CACHE = 'life2-cache-v10';
 const ASSETS = [
   './', './index.html', './game.html',
   './css/style.css',

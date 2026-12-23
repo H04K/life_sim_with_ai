@@ -3,41 +3,41 @@
    ============================================================ */
 
 const COUNTRIES = [
-  { id: 'fr', flag: '🇫🇷', name: 'France — Paris',        costOfLiving: 1.0,  opportunity: 0.7,  tax: 0.8,  healthcare: 0.9,  stability: 0.9,
+  { id: 'fr', flag: '🇫🇷', name: 'France — Paris',        pricePerSqm: 4500, costOfLiving: 1.0,  opportunity: 0.7,  tax: 0.8,  healthcare: 0.9,  stability: 0.9,
     desc: 'Équilibre correct. Aides sociales, marché du travail protégé.' },
-  { id: 'us', flag: '🇺🇸', name: 'USA — San Francisco',   costOfLiving: 1.5,  opportunity: 1.4, tax: 0.7,  healthcare: 0.55, stability: 0.8,
+  { id: 'us', flag: '🇺🇸', name: 'USA — San Francisco',   pricePerSqm: 11000, costOfLiving: 1.5,  opportunity: 1.4, tax: 0.7,  healthcare: 0.55, stability: 0.8,
     desc: 'Eldorado des startups, salaires hauts... mais santé chère.' },
-  { id: 'uk', flag: '🇬🇧', name: 'UK — Londres',          costOfLiving: 1.35, opportunity: 1.1, tax: 0.7,  healthcare: 0.85, stability: 0.85,
+  { id: 'uk', flag: '🇬🇧', name: 'UK — Londres',          pricePerSqm: 7200, costOfLiving: 1.35, opportunity: 1.1, tax: 0.7,  healthcare: 0.85, stability: 0.85,
     desc: 'Place financière mondiale, loyers explosifs.' },
-  { id: 'de', flag: '🇩🇪', name: 'Allemagne — Berlin',    costOfLiving: 0.95, opportunity: 0.95, tax: 0.75, healthcare: 0.9,  stability: 0.95,
+  { id: 'de', flag: '🇩🇪', name: 'Allemagne — Berlin',    pricePerSqm: 5000, costOfLiving: 0.95, opportunity: 0.95, tax: 0.75, healthcare: 0.9,  stability: 0.95,
     desc: 'Économie solide, culture engineering.' },
-  { id: 'jp', flag: '🇯🇵', name: 'Japon — Tokyo',         costOfLiving: 1.3,  opportunity: 0.8,  tax: 0.75, healthcare: 0.95, stability: 1.0,
+  { id: 'jp', flag: '🇯🇵', name: 'Japon — Tokyo',         pricePerSqm: 8500, costOfLiving: 1.3,  opportunity: 0.8,  tax: 0.75, healthcare: 0.95, stability: 1.0,
     desc: 'Excellence tech, pression sociale forte.' },
-  { id: 'th', flag: '🇹🇭', name: 'Thaïlande — Bangkok',  costOfLiving: 0.45, opportunity: 0.75, tax: 0.95, healthcare: 0.6,  stability: 0.6,
+  { id: 'th', flag: '🇹🇭', name: 'Thaïlande — Bangkok',  pricePerSqm: 2600, costOfLiving: 0.45, opportunity: 0.75, tax: 0.95, healthcare: 0.6,  stability: 0.6,
     desc: 'Nomade-friendly, pas cher, soins moyens.' },
-  { id: 'br', flag: '🇧🇷', name: 'Brésil — São Paulo',    costOfLiving: 0.55, opportunity: 0.85, tax: 0.65, healthcare: 0.6,  stability: 0.5,
+  { id: 'br', flag: '🇧🇷', name: 'Brésil — São Paulo',    pricePerSqm: 2200, costOfLiving: 0.55, opportunity: 0.85, tax: 0.65, healthcare: 0.6,  stability: 0.5,
     desc: 'Marché immense, entrepreneuriat dynamique.' },
-  { id: 'ae', flag: '🇦🇪', name: 'EAU — Dubaï',           costOfLiving: 0.9,  opportunity: 1.2,  tax: 1.0,  healthcare: 0.85, stability: 0.8,
+  { id: 'ae', flag: '🇦🇪', name: 'EAU — Dubaï',           pricePerSqm: 4800, costOfLiving: 0.9,  opportunity: 1.2,  tax: 1.0,  healthcare: 0.85, stability: 0.8,
     desc: 'Zéro impôt, business-friendly, hub international.' },
-  { id: 'sg', flag: '🇸🇬', name: 'Singapour',             costOfLiving: 1.25, opportunity: 1.25, tax: 0.95, healthcare: 0.95, stability: 0.98,
+  { id: 'sg', flag: '🇸🇬', name: 'Singapour',             pricePerSqm: 12000, costOfLiving: 1.25, opportunity: 1.25, tax: 0.95, healthcare: 0.95, stability: 0.98,
     desc: 'Hub asiatique ultra-efficace, cher mais sûr.' },
-  { id: 'pt', flag: '🇵🇹', name: 'Portugal — Lisbonne',   costOfLiving: 0.65, opportunity: 0.6,  tax: 0.85, healthcare: 0.8,  stability: 0.9,
+  { id: 'pt', flag: '🇵🇹', name: 'Portugal — Lisbonne',   pricePerSqm: 3400, costOfLiving: 0.65, opportunity: 0.6,  tax: 0.85, healthcare: 0.8,  stability: 0.9,
     desc: 'Douceur de vivre, coût bas.' },
-  { id: 'in', flag: '🇮🇳', name: 'Inde — Bangalore',      costOfLiving: 0.35, opportunity: 1.0,  tax: 0.8,  healthcare: 0.5,  stability: 0.6,
+  { id: 'in', flag: '🇮🇳', name: 'Inde — Bangalore',      pricePerSqm: 1600, costOfLiving: 0.35, opportunity: 1.0,  tax: 0.8,  healthcare: 0.5,  stability: 0.6,
     desc: 'Silicon Valley de l\'Inde, opportunités tech folles.' },
-  { id: 'ng', flag: '🇳🇬', name: 'Nigeria — Lagos',       costOfLiving: 0.4,  opportunity: 0.8,  tax: 0.6,  healthcare: 0.4,  stability: 0.4,
+  { id: 'ng', flag: '🇳🇬', name: 'Nigeria — Lagos',       pricePerSqm: 1300, costOfLiving: 0.4,  opportunity: 0.8,  tax: 0.6,  healthcare: 0.4,  stability: 0.4,
     desc: 'Plus grande économie d\'Afrique, risques élevés.' },
-  { id: 'ca', flag: '🇨🇦', name: 'Canada — Toronto',      costOfLiving: 1.1,  opportunity: 0.85, tax: 0.75, healthcare: 0.9,  stability: 0.95,
+  { id: 'ca', flag: '🇨🇦', name: 'Canada — Toronto',      pricePerSqm: 6200, costOfLiving: 1.1,  opportunity: 0.85, tax: 0.75, healthcare: 0.9,  stability: 0.95,
     desc: 'Sérénité, nature, tech croissante.' },
-  { id: 'au', flag: '🇦🇺', name: 'Australie — Sydney',    costOfLiving: 1.3,  opportunity: 0.85, tax: 0.7,  healthcare: 0.9,  stability: 0.95,
+  { id: 'au', flag: '🇦🇺', name: 'Australie — Sydney',    pricePerSqm: 8200, costOfLiving: 1.3,  opportunity: 0.85, tax: 0.7,  healthcare: 0.9,  stability: 0.95,
     desc: 'Qualité de vie top, salaires hauts.' },
-  { id: 'es', flag: '🇪🇸', name: 'Espagne — Barcelone',   costOfLiving: 0.75, opportunity: 0.7,  tax: 0.75, healthcare: 0.85, stability: 0.8,
+  { id: 'es', flag: '🇪🇸', name: 'Espagne — Barcelone',   pricePerSqm: 3300, costOfLiving: 0.75, opportunity: 0.7,  tax: 0.75, healthcare: 0.85, stability: 0.8,
     desc: 'Soleil, vie sociale riche.' },
-  { id: 'ke', flag: '🇰🇪', name: 'Kenya — Nairobi',       costOfLiving: 0.45, opportunity: 0.75, tax: 0.7,  healthcare: 0.5,  stability: 0.55,
+  { id: 'ke', flag: '🇰🇪', name: 'Kenya — Nairobi',       pricePerSqm: 1300, costOfLiving: 0.45, opportunity: 0.75, tax: 0.7,  healthcare: 0.5,  stability: 0.55,
     desc: 'Silicon Savannah, mobile money.' },
-  { id: 'mx', flag: '🇲🇽', name: 'Mexique — Mexico',      costOfLiving: 0.6,  opportunity: 0.75, tax: 0.7,  healthcare: 0.6,  stability: 0.6,
+  { id: 'mx', flag: '🇲🇽', name: 'Mexique — Mexico',      pricePerSqm: 2100, costOfLiving: 0.6,  opportunity: 0.75, tax: 0.7,  healthcare: 0.6,  stability: 0.6,
     desc: 'Proximité US, coût bas, startups en croissance.' },
-  { id: 'vn', flag: '🇻🇳', name: 'Vietnam — Hô Chi Minh', costOfLiving: 0.4,  opportunity: 0.85, tax: 0.85, healthcare: 0.6,  stability: 0.75,
+  { id: 'vn', flag: '🇻🇳', name: 'Vietnam — Hô Chi Minh', pricePerSqm: 1900, costOfLiving: 0.4,  opportunity: 0.85, tax: 0.85, healthcare: 0.6,  stability: 0.75,
     desc: 'Tech hub émergent, coût mini.' },
 ];
 
@@ -110,26 +110,26 @@ const ENDINGS = [
 
 /* ---------- Helpers ---------- */
 function countryOf(s) { return COUNTRIES.find(c => c.id === s.player.country) || COUNTRIES[0]; }
-function salaryFor(s) { const c = countryOf(s); return Math.round((800 + s.player.skills * 30 + s.player.reputation * 10 + (s.player.degree ? 400 : 0)) * c.opportunity * (0.8 + c.costOfLiving * 0.3) / 10) * 10; }
+function salaryFor(s) { const c = countryOf(s); return Math.round((1400 + s.player.skills * 32 + s.player.reputation * 10 + (s.player.degree ? 400 : 0)) * c.opportunity * (0.8 + c.costOfLiving * 0.3) / 10) * 10; }
 /* Une offre d'emploi ne peut jamais être inférieure au salaire actuel */
 function proposedSalary(s) {
   const base = salaryFor(s);
   const current = s.job ? s.job.salary : 0;
   return Math.max(Math.round(base / 10) * 10, Math.round(current * 1.05 / 10) * 10);
 }
-function rentFor(s) { return Math.round(500 * countryOf(s).costOfLiving / 10) * 10; }
+function rentFor(s) { return Math.round(850 * countryOf(s).costOfLiving / 10) * 10; }
 function freelanceGain(s) { return Math.round((150 + s.player.skills * 8) * (0.8 + rand() * 0.5)); }
-function startupCost(s) { return Math.round(3000 * countryOf(s).costOfLiving); }
+function startupCost(s) { return Math.round(5000 * countryOf(s).costOfLiving / 100) * 100; }
 function loanAmount(s) { return Math.round((2000 + s.player.reputation * 100) / 100) * 100; }
-function propertyPrice(s) { return Math.round(30000 * countryOf(s).costOfLiving / 1000) * 1000; }
-function childCost(s) { return Math.round(250 * countryOf(s).costOfLiving); }
+function propertyPrice(s) { return Math.round(60 * (countryOf(s).pricePerSqm || 4000) / 100) * 100; }
+function childCost(s) { return Math.round(600 * countryOf(s).costOfLiving); }
 function carPrice(s) { return Math.round(8000 * countryOf(s).costOfLiving / 100) * 100; }
 function newCompany(s) {
   const names = ['NovaCorp','PixelWorks','GreenLeaf','UrbanGo','DataForge','Skyline Labs','BoldIdeas','NextWave','Lumina','Vertex'];
   return { name: s.companyName || pick(names), cash: 0, employees: 0, rd: 1, marketing: 1, value: startupCost(s), angelShare: 0, monthlyRevenue: 0, hq: null };
 }
 function totalWealth(s) {
-  let w = s.player.money + (s.company ? s.company.cash + s.company.value * (1 - (s.company.angelShare || 0)) : 0) + (s.homeValue || 0) - (s.loan || 0) + (s.pension || 0);
+  let w = s.player.money + (s.company ? s.company.cash + s.company.value * (1 - (s.company.angelShare || 0)) : 0) - (s.loan || 0) + (s.pension || 0);
   (s.properties || []).forEach(p => w += p.value);
   (s.stocks || []).forEach(st => w += st.shares * st.price);
   (s.cryptos || []).forEach(c => w += c.amount * c.price);

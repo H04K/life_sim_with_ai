@@ -159,12 +159,21 @@ function tickCompany(c, p, W) {
 /* ---------- Événements ---------- */
 function eventWeight(e) { return typeof e.weight === 'function' ? e.weight(S) : (e.weight ?? 10); }
 function currentEvent() {
+  // Mémoïsé par semaine : même événement (et son trigger) jusqu'au prochain choix
+  if (S._evWeek === S.week && S._evId) {
+    const cached = EVENTS.find(x => x.id === S._evId);
+    if (cached) return cached;
+  }
   let pool = EVENTS.filter(e => (!e.condition || e.condition(S)) && eventWeight(e) > 0 && S.week >= (S.cooldowns[e.id] || 0));
   if (!pool.length) { pool = EVENTS.filter(e => !e.condition || e.condition(S)); for (const e of pool) S.cooldowns[e.id] = 0; }
   const total = pool.reduce((s, e) => s + eventWeight(e), 0) || 1;
   let r = Math.random() * total;
-  for (const e of pool) { r -= eventWeight(e); if (r <= 0) return e; }
-  return pool[0];
+  let chosen = pool[0];
+  for (const e of pool) { r -= eventWeight(e); if (r <= 0) { chosen = e; break; } }
+  if (chosen.trigger) chosen.trigger(S);
+  S._evWeek = S.week;
+  S._evId = chosen.id;
+  return chosen;
 }
 
 function applyChoice(event, choiceIndex) {
@@ -280,15 +289,18 @@ function customAction(id, params) {
 
 /* Génère une liste de biens disponibles à l'achat */
 function propertyListings() {
-  const c = countryOf(S);
-  const base = propertyPrice(S);
-  return [
-    { name: 'Studio 25m²', price: Math.round(base * 0.7), rent: Math.round(base * 0.7 * 0.005) },
-    { name: '2-pièces 45m²', price: base, rent: Math.round(base * 0.005) },
-    { name: 'Maison 90m²', price: Math.round(base * 1.8), rent: Math.round(base * 1.8 * 0.0045) },
-    { name: 'Appartement 70m²', price: Math.round(base * 1.4), rent: Math.round(base * 1.4 * 0.005) },
-    { name: 'Local commercial', price: Math.round(base * 2.2), rent: Math.round(base * 2.2 * 0.007) },
-  ].map(p => ({ ...p, price: Math.round(p.price / 100) * 100, rent: Math.round(p.rent / 10) * 10 }));
+  const sqm = countryOf(S).pricePerSqm || 4000;
+  const defs = [
+    { name: 'Studio 25 m²', m2: 25, mult: 0.9 },
+    { name: '2-pièces 45 m²', m2: 45, mult: 1.0 },
+    { name: 'Appartement 70 m²', m2: 70, mult: 1.1 },
+    { name: 'Maison 90 m² + jardin', m2: 90, mult: 1.25 },
+    { name: 'Local commercial 60 m²', m2: 60, mult: 1.5 },
+  ];
+  return defs.map(d => {
+    const price = Math.round(d.m2 * sqm * d.mult / 100) * 100;
+    return { name: d.name, price, rent: Math.round(price * 0.0045 / 10) * 10 }; // rendement brut ~5,4%/an
+  });
 }
 
 /* ---------- Fins ----------

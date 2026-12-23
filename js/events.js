@@ -183,10 +183,11 @@ const EVENTS = [
       { label: '🚫 Refuser', hint: 'Prudence', apply: s => { s.player.happiness += 2; return `Tu refuses. Bonheur +2.`; } },
     ] },
   { id: 'stock_surge', tag: '📈 Bourse', weight: s => (s.stocks || []).length > 0 ? 8 : 0, condition: s => (s.stocks || []).length > 0,
-    text: s => `Bonne nouvelle : ${pick(s.stocks.map(st => stockById(st.id).name))} flambe aujourd'hui !`,
+    trigger: s => { const st = pick(s.stocks); const old = st.price; const pct = randInt(8, 25); st.price = Math.max(1, Math.round(old * (1 + pct / 100))); s._surge = { id: st.id, old, new: st.price, pct }; },
+    text: s => s._surge ? `📈 ${stockById(s._surge.id).name} flambe aujourd'hui : ${fmtMoney(s._surge.old)} € → ${fmtMoney(s._surge.new)} € (+${s._surge.pct}%).` : `📈 Les marchés sont euphoriques aujourd'hui.`,
     choices: [
-      { label: '💹 Tout vendre maintenant', hint: 'Sécuriser le gain', apply: s => { let total = 0, pl = 0; s.stocks.forEach(st => { total += Math.round(st.shares * st.price); pl += Math.round(st.shares * (st.price - st.avg)); }); s.player.money += total; s.stocks = []; s.player.happiness += 5; return `💹 Tu vends tout : +${fmtMoney(total)} (${pl >= 0 ? 'gain' : 'perte'} net ${fmtMoney(Math.abs(pl))}). Bonheur +5.`; } },
-      { label: '🦁 Tenir, ça va monter encore', hint: 'Risqué', apply: s => { if (rand() < 0.5) { s.player.happiness += 6; return `🦁 Bonne pioche ! Tes actions continuent de grimper. Bonheur +6.`; } s.stocks.forEach(st => st.price = Math.max(1, st.price * 0.85)); s.player.happiness -= 4; return `📉 Rechute. Tes actions perdent 15%. Bonheur -4.`; } },
+      { label: '💹 Tout vendre maintenant', hint: 'Sécuriser le gain', apply: s => { let total = 0, pl = 0; s.stocks.forEach(st => { total += Math.round(st.shares * st.price); pl += Math.round(st.shares * (st.price - st.avg)); }); s.player.money += total; s.stocks = []; s.player.happiness += 5; return `💹 Tu vends tout au cours du jour : +${fmtMoney(total)} (${pl >= 0 ? 'gain' : 'perte'} net ${fmtMoney(Math.abs(pl))}). Bonheur +5.`; } },
+      { label: '🦁 Tenir, ça va monter encore', hint: 'Risqué', apply: s => { if (rand() < 0.5) { s.stocks.forEach(st => st.price = Math.max(1, Math.round(st.price * 1.08))); s.player.happiness += 6; return `🦁 Bonne pioche ! Le cours continue de grimper (+8%). Bonheur +6.`; } s.stocks.forEach(st => st.price = Math.max(1, Math.round(st.price * 0.85))); s.player.happiness -= 4; return `📉 Rechute brutale après l'annonce : -15% sur tes actions. Bonheur -4.`; } },
     ] },
   { id: 'scam', tag: '⚠️ Arnaque', weight: s => 4 + (100 - s.player.skills) / 15,
     text: () => pick(['"Prince étranger" et fortune contre virement...','Email : "Vous avez gagné un iPhone !"','"Votre banque" demande vos codes par téléphone.','Faux support technique à distance.']),
@@ -308,7 +309,7 @@ const EVENTS = [
       { label: '🤝 Accepter', hint: 'Gros cash, dilution 15%', apply: s => { const L = Math.round(s.company.value * (0.3 + rand() * 0.3)); s.company.cash += L; s.company.angelShare = (s.company.angelShare || 0) + 0.15; s.company.value = Math.round(s.company.value * 1.4); s.player.reputation = clamp(s.player.reputation + 10, 0, 100); s.flags.raised = true; return `💰 Levée de ${fmtMoney(L)} ! ${s.company.name} vaut ${fmtMoney(s.company.value)}. Réputation +10.`; } },
       { label: '🚫 Garder le contrôle', hint: '100% des parts', apply: s => { s.player.happiness += 2; return `Tu gardes 100%. Bonheur +2.`; } },
     ] },
-  { id: 'ipo_event', tag: '📈 IPO', weight: s => (s.company && s.company.value > 500000) ? 6 : 0, condition: s => !!s.company && s.company.value > 500000,
+  { id: 'ipo_event', tag: '📈 IPO', weight: s => (s.company && s.company.value > 500000 && !s.flags.ipo) ? 6 : 0, condition: s => !!s.company && s.company.value > 500000 && !s.flags.ipo,
     text: s => `Tes banquiers d'affaires te parlent d'une introduction en bourse de ${s.company.name}...`,
     choices: [
       { label: '🚀 Lancer l\'IPO !', hint: 'Cotation en bourse', apply: s => { s.flags.ipo = true; s.company.value = Math.round(s.company.value * 1.5); s.player.money += Math.round(s.company.value * 0.1); s.player.reputation = 100; s.player.happiness += 15; return `📈 IPO RÉUSSIE ! ${s.company.name} est cotée, valeur ×1.5, tu encaisses 10% (${fmtMoney(Math.round(s.company.value * 0.1 / 1.5))}). Réputation 100 !`; } },
@@ -375,6 +376,6 @@ const EVENTS = [
 
 /* ---------- helpers locaux ---------- */
 function doctorCost(s) {
-  const base = 80 * (1.5 - countryOf(s).healthcare);
-  return Math.round(s.insurance ? base * 0.5 : base);
+  const base = 90 * (1.6 - countryOf(s).healthcare); // reste à charge selon le pays
+  return Math.round(s.insurance ? base * (1 - s.insurance.cover) : base);
 }
