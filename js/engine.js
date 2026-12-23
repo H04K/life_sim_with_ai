@@ -11,7 +11,7 @@ function newGame(cfg) {
     backstory: cfg.backstory || '',
     companyName: cfg.companyName || null,
     company: null, job: null,
-    loan: cfg.money < 0 ? Math.abs(cfg.money) : 0,
+    loan: cfg.money < 0 ? Math.abs(cfg.money) : 0, // dette de départ = prêt, pas d'argent négatif en plus
     ownsHome: false, homeValue: 0,
     properties: [], stocks: [], cryptos: [],
     car: null, insurance: null, pension: 0,
@@ -21,7 +21,7 @@ function newGame(cfg) {
     lastBilan: null, lastMonthBilan: null, monthAcc: null, lastDeltas: null,
     ending: null,
   };
-  if (cfg.money < 0) S.player.money = cfg.money; // dette de départ = argent négatif + loan
+  if (cfg.money < 0) S.player.money = 0; // la dette de départ est dans S.loan, pas dans money (évite le double comptage)
   addLog(`🎬 ${S.player.name} entre dans la vie à ${S.player.age} ans — ${countryOf(S).flag} ${countryOf(S).name}. ${S.backstory}`);
   save();
   return S;
@@ -96,8 +96,15 @@ function playWeek() {
   if (S.pet) { const cost = Math.round(30 / W); p.money -= cost; pushBoth('depenses', { label: `${S.pet}`, amount: -cost }); }
   if (S.car) { const cost = Math.round(80 * c.costOfLiving / W); p.money -= cost; S.car.wear = Math.min(100, S.car.wear + 0.25); S.car.value = Math.max(500, Math.round(S.car.value * 0.9988)); pushBoth('depenses', { label: '🚗 Entretien voiture', amount: -cost }); }
   if (S.insurance) { const cost = Math.round(S.insurance.monthly / W); p.money -= cost; pushBoth('depenses', { label: '🛡️ Assurance santé', amount: -cost }); }
-  if (!S.ownsHome) { const r = Math.round(rentFor(S) / W); p.money -= r; pushBoth('depenses', { label: '🏠 Loyer', amount: -r }); }
-  else pushBoth('depenses', { label: '🏠 Propriétaire (pas de loyer)', amount: 0 });
+  if (!S.ownsHome) { const r = Math.round(rentFor(S) / W); p.money -= r; pushBoth('depenses', { label: `🏠 Loyer (niveau ${TIER_NAMES[lifestyleTier(S)]})`, amount: -r }); }
+  else {
+    pushBoth('depenses', { label: '🏠 Propriétaire (pas de loyer)', amount: 0 });
+    const entretien = Math.round(lifestyleTier(S) * 80 * c.costOfLiving / W);
+    if (entretien > 0) { p.money -= entretien; pushBoth('depenses', { label: '🔧 Entretien logement', amount: -entretien }); }
+  }
+  // Charges de vie selon le niveau de vie (télécom, transport, abonnements...)
+  const lifeCost = Math.round((30 + lifestyleTier(S) * 70) * c.costOfLiving / W);
+  p.money -= lifeCost; pushBoth('depenses', { label: '🧾 Charges de vie', amount: -lifeCost });
 
   // --- Revenus hebdo ---
   (S.properties || []).forEach(pr => { const r = Math.round(pr.rent / W); p.money += r; if (!S.ownsHome || pr.value !== S.homeValue) pushBoth('revenus', { label: `🏢 Loyer ${pr.name}`, amount: r }); });
@@ -181,7 +188,7 @@ function applyChoice(event, choiceIndex) {
   const choice = event.choices[choiceIndex];
   if (choice.condition && !choice.condition(S)) return null;
   playWeek();
-  const result = choice.apply(S);
+  const result = sober(choice.apply(S));
   S.cooldowns[event.id] = S.week + EVENT_COOLDOWN;
   // tracer le coût/gain du choix dans le bilan du mois
   const moneyDelta = S.player.money - before.money;
@@ -199,8 +206,15 @@ function applyChoice(event, choiceIndex) {
   return end || { event, result };
 }
 
+/* Ton sobre : on retire les emojis de tête et les "!" des résultats (interface garde ses icônes) */
+function sober(t) {
+  if (!t || typeof t !== 'string') return t;
+  return t.replace(/^[🎉🚀💸🔥✨🌟💯😱🤑🎊🤩😭⚠️🚨]+ ?/, '').replace(/ !+/g, '.').replace(/\s+!/g, '.');
+}
+
 /* ---------- Actions libres (ne font JAMAIS avancer le temps) ---------- */
 function commitAction(label, result, before) {
+  result = sober(result);
   const deltas = computeDeltas(before);
   const v = verdict(deltas);
   S.lastDeltas = { deltas, verdict: v, eventTag: '🎬 Action libre', choiceLabel: label, result };
@@ -288,17 +302,39 @@ function customAction(id, params) {
 }
 
 /* Génère une liste de biens disponibles à l'achat */
+/* La liste des biens disponibles dépend du niveau de vie : plus tu es riche, plus tu vois de gros biens */
 function propertyListings() {
   const sqm = countryOf(S).pricePerSqm || 4000;
-  const defs = [
-    { name: 'Studio 25 m²', m2: 25, mult: 0.9 },
-    { name: '2-pièces 45 m²', m2: 45, mult: 1.0 },
-    { name: 'Appartement 70 m²', m2: 70, mult: 1.1 },
-    { name: 'Maison 90 m² + jardin', m2: 90, mult: 1.25 },
-    { name: 'Local commercial 60 m²', m2: 60, mult: 1.5 },
+  const tier = lifestyleTier(S);
+  const catalogs = [
+    [ // tier 0 — modeste
+      { name: 'Chambre en colocation', m2: 12, mult: 0.35 },
+      { name: 'Studio 25 m²', m2: 25, mult: 0.9 },
+      { name: '2-pièces 45 m²', m2: 45, mult: 1.0 },
+    ],
+    [ // tier 1 — confortable
+      { name: 'Studio 25 m²', m2: 25, mult: 0.9 },
+      { name: '2-pièces 45 m²', m2: 45, mult: 1.0 },
+      { name: '3-pièces 65 m²', m2: 65, mult: 1.15 },
+      { name: 'Local commercial 60 m²', m2: 60, mult: 1.5 },
+    ],
+    [ // tier 2 — aisé
+      { name: 'Appartement standing 80 m²', m2: 80, mult: 1.6 },
+      { name: 'Maison 120 m² + jardin', m2: 120, mult: 1.4 },
+      { name: 'Duplex 110 m²', m2: 110, mult: 1.8 },
+      { name: 'Local commercial 60 m²', m2: 60, mult: 1.5 },
+    ],
+    [ // tier 3 — luxueux
+      { name: 'Penthouse 150 m² terrasse', m2: 150, mult: 2.6 },
+      { name: 'Villa 250 m² + piscine', m2: 250, mult: 2.2 },
+      { name: 'Hôtel particulier 400 m²', m2: 400, mult: 3.0 },
+      { name: 'Château + domaine 20 ha', m2: 800, mult: 6.0 },
+      { name: 'Île privée', m2: 5000, mult: 30.0 },
+    ],
   ];
+  const defs = catalogs[Math.min(tier, 3)];
   return defs.map(d => {
-    const price = Math.round(d.m2 * sqm * d.mult / 100) * 100;
+    const price = Math.round(d.m2 * sqm * d.mult / 1000) * 1000;
     return { name: d.name, price, rent: Math.round(price * 0.0045 / 10) * 10 }; // rendement brut ~5,4%/an
   });
 }

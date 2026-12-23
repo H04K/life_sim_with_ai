@@ -61,7 +61,7 @@ const BACKSTORIES = [
 ];
 
 const START_AGE_MIN = 18, START_AGE_MAX = 45, DEATH_AGE = 90;
-const EVENT_COOLDOWN = 16; // semaines (= 4 mois)
+const EVENT_COOLDOWN = 24; // semaines (= 6 mois) → moins de répétitions
 
 /* ---------- Marchés ---------- */
 const STOCKS = [
@@ -117,7 +117,22 @@ function proposedSalary(s) {
   const current = s.job ? s.job.salary : 0;
   return Math.max(Math.round(base / 10) * 10, Math.round(current * 1.05 / 10) * 10);
 }
-function rentFor(s) { return Math.round(850 * countryOf(s).costOfLiving / 10) * 10; }
+/* Niveau de vie (0 modeste → 3 luxueux) selon le patrimoine */
+function lifestyleTier(s) {
+  const w = totalWealth(s);
+  if (w < 10000) return 0;
+  if (w < 150000) return 1;
+  if (w < 1000000) return 2;
+  return 3;
+}
+const TIER_NAMES = ['Modeste', 'Confortable', 'Aisé', 'Luxueux'];
+/* Le loyer suit le niveau de vie : plus on a, plus on loue grand ; colocation = /2, grand logement = +40% */
+function rentFor(s) {
+  let base = 850 * countryOf(s).costOfLiving * (1 + lifestyleTier(s) * 0.7);
+  if (s.flags && s.flags.coloc) base /= 2;
+  if (s.flags && s.flags.biggerFlat) base *= 1.4;
+  return Math.round(base / 10) * 10;
+}
 function freelanceGain(s) { return Math.round((150 + s.player.skills * 8) * (0.8 + rand() * 0.5)); }
 function startupCost(s) { return Math.round(5000 * countryOf(s).costOfLiving / 100) * 100; }
 function loanAmount(s) { return Math.round((2000 + s.player.reputation * 100) / 100) * 100; }

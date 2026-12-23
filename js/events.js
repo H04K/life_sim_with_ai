@@ -374,6 +374,65 @@ const EVENTS = [
     ] },
 ];
 
+/* ---------- Événements liés au niveau de vie ---------- */
+const LIFESTYLE_EVENTS = [
+  { id: 'aide_sociale', tag: '🤝 Aide publique', weight: s => lifestyleTier(s) === 0 ? 12 : 0,
+    text: () => `La CAF / les services sociaux étudient ton dossier.`,
+    choices: [
+      { label: 'Faire la demande', hint: 'Gratuit', apply: s => { if (rand() < 0.7) { const g = Math.round(150 * countryOf(s).costOfLiving); s.player.money += g; return `Aide accordée : +${fmtMoney(g)}.`; } return `Dossier refusé.`; } },
+      { label: 'Ne pas demander', hint: 'Rien', apply: s => `Tu préfères te débrouiller seul.` },
+    ] },
+  { id: 'coloc', tag: '🛋️ Colocation', weight: s => (lifestyleTier(s) <= 1 && !S.ownsHome) ? 8 : 0,
+    text: () => `Quelqu'un cherche un colocataire.`,
+    choices: [
+      { label: 'Accepter la colocation', hint: 'Loyer divisé par 2', apply: s => { s.flags.coloc = true; return `Colocation trouvée : ton loyer est désormais divisé par deux.`; } },
+      { label: 'Refuser', hint: 'Tu gardes ton logement seul', apply: s => { s.flags.coloc = false; return `Tu restes seul dans ton logement.`; } },
+    ] },
+  { id: 'credit_conso', tag: '💳 Crédit conso', weight: s => lifestyleTier(s) === 0 ? 6 : 1,
+    text: () => `Une banque te propose un crédit conso "à taux imbattable".`,
+    choices: [
+      { label: 'Emprunter 3 000 €', hint: 'Taux 8%, dette +', apply: s => { s.player.money += 3000; s.loan = (s.loan || 0) + Math.round(3000 * 1.08); return `Crédit de 3 000 € encaissé, dette totale avec intérêts : ${fmtMoney(s.loan)}.`; } },
+      { label: 'Refuser', hint: 'Pas de dette', apply: s => `Tu refuses. Bonne décision.` },
+    ] },
+  { id: 'upgrade_logement', tag: '🔑 Logement', weight: s => (lifestyleTier(s) === 1 && !S.ownsHome) ? 8 : 0,
+    text: s => `Ton propriétaire te propose un logement plus grand pour un loyer supérieur.`,
+    choices: [
+      { label: 'Déménager dans le plus grand', hint: 'Loyer +40%', apply: s => { s.flags.biggerFlat = true; return `Tu prends le logement plus grand. Ton loyer augmente.`; } },
+      { label: 'Rester', hint: 'Loyer actuel', apply: s => `Tu restes dans ton logement actuel.` },
+    ] },
+  { id: 'art_invest', tag: '🎨 Art', weight: s => lifestyleTier(s) >= 2 ? 7 : 0,
+    text: () => `Un galeriste te propose une œuvre d'un artiste émergent.`,
+    choices: [
+      { label: 'Acheter l\'œuvre (10 000 €)', hint: 'Spéculatif', condition: s => s.player.money > 12000, apply: s => { s.player.money -= 10000; if (rand() < 0.45) { const g = 10000 * (1 + randInt(30, 150) / 100); s.player.money += g; s.player.reputation += 4; return `L'artiste décolle : œuvre revendue ${fmtMoney(g)}. Réputation +4.`; } return `L'œuvre ne vaut plus rien.`; } },
+      { label: 'Refuser', hint: 'Rien', apply: s => `Tu n'es pas amateur d'art.` },
+    ] },
+  { id: 'montre_luxe', tag: '⌚ Luxe', weight: s => lifestyleTier(s) === 2 ? 6 : 0,
+    text: () => `Une montre de collection te fait de l'œil.`,
+    choices: [
+      { label: 'L\'acheter (8 000 €)', hint: 'Objet de statut', condition: s => s.player.money > 9000, apply: s => { s.player.money -= 8000; s.player.reputation += 5; s.player.happiness += 6; return `Montre achetée (-8 000 €). Réputation +5, Bonheur +6.`; } },
+      { label: 'Refuser', hint: 'Rien', apply: s => `Tu préfères investir ailleurs.` },
+    ] },
+  { id: 'yacht', tag: '🛥️ Luxe', weight: s => lifestyleTier(s) === 3 ? 5 : 0,
+    text: () => `Un broker te propose une part dans un yacht en Méditerranée.`,
+    choices: [
+      { label: 'Investir 100 000 €', hint: 'Très spéculatif', condition: s => s.player.money > 120000, apply: s => { s.player.money -= 100000; if (rand() < 0.4) { const g = 160000; s.player.money += g; s.player.happiness += 10; return `La part prend 60% : +${fmtMoney(g)}. Bonheur +10.`; } return `Le yacht perd de la valeur. -100 000 €.`; } },
+      { label: 'Refuser', hint: 'Rien', apply: s => `Trop risqué pour toi.` },
+    ] },
+  { id: 'jet_prive', tag: '✈️ Jet privé', weight: s => lifestyleTier(s) === 3 ? 4 : 0,
+    text: () => `On te propose de louer un jet privé pour un week-end à Dubaï.`,
+    choices: [
+      { label: 'Partir (30 000 €)', hint: 'Expérience unique', condition: s => s.player.money > 35000, apply: s => { s.player.money -= 30000; s.player.happiness += 12; s.player.reputation += 3; s.flags.travelCount = (s.flags.travelCount || 0) + 1; return `Week-end à Dubaï en jet (-30 000 €). Bonheur +12, Réputation +3.`; } },
+      { label: 'Prendre un vol normal', hint: 'Beaucoup moins cher', apply: s => { const c = 800; s.player.money -= c; s.player.happiness += 8; s.flags.travelCount = (s.flags.travelCount || 0) + 1; return `Vol régulier (-${fmtMoney(c)}). Bonheur +8.`; } },
+    ] },
+  { id: 'mecenat', tag: '🏛️ Mécénat', weight: s => lifestyleTier(s) === 3 ? 5 : 0,
+    text: () => `Un musée te sollicite pour financer une exposition.`,
+    choices: [
+      { label: 'Faire un don de 50 000 €', hint: 'Nom sur le mur', condition: s => s.player.money > 60000, apply: s => { s.player.money -= 50000; s.player.reputation = clamp(s.player.reputation + 15, 0, 100); s.player.happiness += 8; return `Don de 50 000 €. Réputation +15, Bonheur +8.`; } },
+      { label: 'Refuser', hint: 'Rien', apply: s => `Tu gardes ton argent.` },
+    ] },
+];
+EVENTS.push(...LIFESTYLE_EVENTS);
+
 /* ---------- helpers locaux ---------- */
 function doctorCost(s) {
   const base = 90 * (1.6 - countryOf(s).healthcare); // reste à charge selon le pays
