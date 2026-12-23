@@ -111,6 +111,12 @@ const ENDINGS = [
 /* ---------- Helpers ---------- */
 function countryOf(s) { return COUNTRIES.find(c => c.id === s.player.country) || COUNTRIES[0]; }
 function salaryFor(s) { const c = countryOf(s); return Math.round((800 + s.player.skills * 30 + s.player.reputation * 10 + (s.player.degree ? 400 : 0)) * c.opportunity * (0.8 + c.costOfLiving * 0.3) / 10) * 10; }
+/* Une offre d'emploi ne peut jamais être inférieure au salaire actuel */
+function proposedSalary(s) {
+  const base = salaryFor(s);
+  const current = s.job ? s.job.salary : 0;
+  return Math.max(Math.round(base / 10) * 10, Math.round(current * 1.05 / 10) * 10);
+}
 function rentFor(s) { return Math.round(500 * countryOf(s).costOfLiving / 10) * 10; }
 function freelanceGain(s) { return Math.round((150 + s.player.skills * 8) * (0.8 + rand() * 0.5)); }
 function startupCost(s) { return Math.round(3000 * countryOf(s).costOfLiving); }

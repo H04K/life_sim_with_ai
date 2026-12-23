@@ -107,7 +107,7 @@ function lifePanel() {
   if (S.insurance) rows.push(`<div class="life-row"><span>🛡️ Assurance</span><b>${fmtMoney(S.insurance.monthly)}/mois</b></div>`);
   if (S.loan > 0) rows.push(`<div class="life-row"><span>🏦 Dette</span><b style="color:var(--red)">${fmtMoney(S.loan)}</b></div>`);
   if (S.pension > 0) rows.push(`<div class="life-row"><span>🏦 Retraite</span><b>${fmtMoney(S.pension)}</b></div>`);
-  if (S.job) rows.push(`<div class="life-row"><span>💼 Emploi</span><b>${S.job.title} — ${fmtMoney(S.job.salary)}/mois</b></div>`);
+  if (S.job) rows.push(`<div class="life-row"><span>💼 Emploi</span><b>${S.job.title} — ${fmtMoney(S.job.salary)}/mois (≈${fmtMoney(Math.round(S.job.salary/4))}/sem) · augmente à l'entretien annuel</b></div>`);
   rows.push(`<div class="life-row"><span>💎 Patrimoine total</span><b>${fmtMoney(totalWealth(S))}</b></div>`);
   const trophies = ENDINGS.filter(e => !e.id.startsWith('retired') && e.id !== 'death' && S.flags['trophy_' + e.id]);
   if (trophies.length) rows.push(`<div class="life-row"><span>🏆 Trophées</span><b>${trophies.map(t => t.trophy).join(' ')}</b></div>`);

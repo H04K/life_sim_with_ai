@@ -70,12 +70,14 @@ const ACTIONS = [
    ============================================================ */
 const EVENTS = [
   /* ---------- EMPLOI ---------- */
-  { id: 'job_offer', tag: '💼 Emploi', weight: s => s.job ? 1 : 16,
-    text: () => `Une entreprise ${pick(['tech','de conseil','industrielle','de logistique','éditoriale'])} te contacte.`,
+  { id: 'job_offer', tag: '💼 Emploi', weight: s => s.job ? 6 : 16,
+    text: s => s.job
+      ? `Une entreprise ${pick(['tech','de conseil','industrielle','de logistique','éditoriale'])} te débauche. Poste proposé : ${pick(['Développeur senior','Consultant','Chef de projet','Manager','Commercial'])} à environ ${fmtMoney(proposedSalary(s))}/mois. Actuellement : ${s.job.title} à ${fmtMoney(s.job.salary)}/mois.`
+      : `Une entreprise ${pick(['tech','de conseil','industrielle','de logistique','éditoriale'])} te contacte pour un premier poste.`,
     choices: [
-      { label: '✅ Accepter le poste', hint: s => `~${fmtMoney(salaryFor(s))}/mois`, apply: s => { s.job = { salary: salaryFor(s), title: pick(['Développeur','Consultant','Chef de projet','Commercial','Designer']) }; s.player.reputation += 3; s.player.happiness += 2; return `Tu signes comme ${s.job.title} : ${fmtMoney(s.job.salary)}/mois.`; } },
-      { label: '🤝 Négocier', hint: '50/50', apply: s => { if (rand() < 0.5) { const sal = Math.round(salaryFor(s) * 1.15); s.job = { salary: sal, title: 'Négociateur' }; s.player.skills += 3; return `Négociation réussie : ${fmtMoney(sal)}/mois !`; } s.player.happiness -= 3; return `Refus. Tu restes sans emploi, amer.`; } },
-      { label: '❌ Refuser (tu vises plus haut)', hint: 'Risqué', apply: s => { if (rand() < 0.35) { const sal = Math.round(salaryFor(s) * 1.3); s.job = { salary: sal, title: pick(['Manager','Architecte','Directeur']) }; s.player.reputation += 5; return `Bonne intuition ! Poste senior : ${fmtMoney(sal)}/mois.`; } s.player.skills += 2; return `Rien de mieux pour l'instant. Skills +2.`; } },
+      { label: '✅ Accepter le poste', hint: s => `~${fmtMoney(proposedSalary(s))}/mois${s.job ? ` (actuel : ${fmtMoney(s.job.salary)})` : ''}`, apply: s => { const sal = proposedSalary(s); const old = s.job ? s.job.salary : 0; s.job = { salary: sal, title: pick(['Développeur','Consultant','Chef de projet','Commercial','Designer']) }; s.player.reputation += 3; s.player.happiness += 2; return `Tu signes comme ${s.job.title} : ${fmtMoney(sal)}/mois${old ? ` (avant : ${fmtMoney(old)}/mois, soit ${sal >= old ? '+' : ''}${fmtMoney(sal - old)}/mois)` : ''}.`; } },
+      { label: '🤝 Refuser mais négocier', hint: s => s.job ? `Viser +10-15% sur ${fmtMoney(s.job.salary)}` : 'Viser +15%', apply: s => { const base = Math.max(salaryFor(s), (s.job ? s.job.salary : 0)); if (rand() < 0.5) { const sal = Math.round(base * 1.12); s.job = { salary: sal, title: s.job ? s.job.title : 'Négociateur' }; s.player.skills += 3; return `Négociation réussie : ${fmtMoney(sal)}/mois !`; } s.player.happiness -= 2; return `L'employeur refuse de monter. Tu gardes ton poste actuel${s.job ? ` (${fmtMoney(s.job.salary)}/mois)` : ' et tu restes sans emploi'}. Bonheur -2.`; } },
+      { label: '❌ Refuser purement et simplement', hint: 'Tu gardes ton poste actuel', apply: s => { if (s.job) { s.player.skills += 1; return `Tu refuses poliment. Tu restes ${s.job.title} à ${fmtMoney(s.job.salary)}/mois. Skills +1.`; } if (rand() < 0.35) { const sal = Math.round(salaryFor(s) * 1.3); s.job = { salary: sal, title: pick(['Manager','Architecte','Directeur']) }; s.player.reputation += 5; return `Contre toute attente, ça paie : poste senior à ${fmtMoney(sal)}/mois !`; } s.player.skills += 2; return `Tu refuses. Rien de mieux pour l'instant. Skills +2.`; } },
     ] },
   { id: 'job_review', tag: '💼 Travail', weight: s => s.job ? 10 : 0, condition: s => !!s.job,
     text: () => `Entretien annuel. On évalue ton travail.`,
